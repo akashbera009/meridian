@@ -622,7 +622,7 @@
       "n": 3,
       "phase": "m1",
       "start": "2026-09-21",
-      "end": "2026-09-27",
+      "end": "2026-11-22",
       "title": "Raw LLM APIs — no frameworks",
       "why": "LangChain hides exactly the thing you are being hired to understand. Every abstraction you will later use is a wrapper around an HTTP POST with a messages array. Learn the POST.",
       "hours": 14,
@@ -817,11 +817,11 @@
       "id": "w04",
       "n": 4,
       "phase": "m1",
-      "start": "2026-09-28",
-      "end": "2026-10-04",
+      "start": "2026-11-23",
+      "end": "2026-11-29",
       "title": "Tool use / function calling — write the loop yourself",
-      "why": "This is the single most important week of Month 1. Agents, MCP, LangGraph, Claude Code, every AI product you admire — all of it is this loop. Once you have written it by hand, no agent framework can confuse you again.",
-      "hours": 14,
+      "why": "The single most important week of the foundation, and now also the first week of the 13-week compressed run. Agents, MCP, LangGraph, Claude Code — all of it is this loop. Two tasks are pulled forward from the agents month, because your mobile app needs streamed intermediate steps and you need the context rules before you build an agent in Week 10.",
+      "hours": 19.0,
       "tasks": [
         {
           "id": "w04.1",
@@ -868,6 +868,19 @@
           "t": "MILESTONE: FastAPI streaming chat endpoint + the hand-written tool loop + 3 real tools. This is Project A's backend v0.",
           "h": 2,
           "d": 6
+        },
+        {
+          "id": "w04.8",
+          "t": "Context engineering: what belongs in the system prompt, what belongs in a tool result, and what gets summarised when the window fills. Read it now — it saves you a week in Week 10.",
+          "h": 2,
+          "d": 2
+        },
+        {
+          "id": "w04.9",
+          "t": "Stream the loop over SSE: emit tool_call / tool_result / token events so a client can show 'searching...' then 'reading...' then the answer. Pulled forward from Week 18 of the old plan — your React Native app in Week 14 consumes exactly this.",
+          "h": 3,
+          "d": 5,
+          "dEnd": 6
         }
       ],
       "resources": [
@@ -902,6 +915,14 @@
           "id": "w04.r3",
           "role": "primary",
           "task": "w04.5"
+        },
+        {
+          "type": "blog",
+          "label": "Anthropic — effective context engineering for AI agents",
+          "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+          "id": "w04.r4",
+          "role": "primary",
+          "task": "w04.8"
         }
       ],
       "code": [

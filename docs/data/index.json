@@ -1,13 +1,13 @@
 {
   "meta": {
     "title": "MERIDIAN",
-    "subtitle": "field manual · vol. i",
+    "subtitle": "field manual · vol. ii · compressed",
     "owner": "you",
     "startDate": "2026-09-01",
-    "endDate": "2027-04-04",
-    "weeklyTargetHours": 14,
-    "weekdayHours": 2,
-    "weekendHours": 4.5,
+    "endDate": "2027-02-21",
+    "weeklyTargetHours": 20,
+    "weekdayHours": 3,
+    "weekendHours": 5,
     "target": "10-14 LPA · product co / funded startup / GCC · Bangalore, Hyderabad, Pune, NCR or remote",
     "priorStack": [
       "React Native",
@@ -19,15 +19,16 @@
       "FastAPI (basic)"
     ],
     "budget": "free tier only",
-    "note": "Every resource here is free. No paid course is required to complete this track."
+    "note": "Weeks 0-3 ran Sep-Nov 2026. From Week 4 (23 Nov 2026) the plan is recompressed into 13 consecutive weeks at 20h, closing 21 Feb 2027. Four weeks of the original 31 were deleted outright and nine were merged; the job search runs as a 3h weekly block from Week 10 instead of owning weeks of its own. Every resource here is still free."
   },
   "principles": [
-    "Evals are the differentiator. 'Accuracy went 61% -> 84% after reranking' beats every certificate.",
+    "Evals are the differentiator. 'Recall@5 went 0.61 -> 0.84 after reranking' beats every certificate.",
     "When an AI feature feels dumb it is almost always the retriever, not the model.",
+    "No park and no catch-up weeks. If a week slips, drop the tasks marked DROP IF BEHIND and keep the date — the calendar is fixed, the scope is the variable.",
+    "The funnel runs beside the build from Week 10, not after it. 13 weeks only fits because applications are a 3h block, not a week.",
+    "Build it by hand before you reach for the framework. Then reach for the framework. That order is why LangGraph only needs 4.5 hours.",
     "Ship one AI feature at your current job. 'Production' on a resume outranks 'personal project'.",
-    "Two deep projects, not eight shallow ones.",
-    "Build it by hand before you reach for the framework. Then reach for the framework.",
-    "Apply from Month 4, not Month 7. Interviews are the fastest feedback loop you have."
+    "Two deep projects, not eight shallow ones. Project B ships Week 12, Project A Week 14."
   ],
   "chapters": [
     "m0",
@@ -35,8 +36,6 @@
     "m2",
     "m3",
     "m4",
-    "m5",
-    "m6",
-    "m7"
+    "m5"
   ]
 }

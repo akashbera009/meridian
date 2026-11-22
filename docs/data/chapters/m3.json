@@ -1,179 +1,479 @@
 {
   "id": "m3",
-  "name": "JUDGE",
-  "label": "Month 3 · Generation evals, then PAUSE",
-  "goal": "One self-contained week on LLM-as-judge and tracing, then a clean 3-week park.",
+  "name": "AGENTS",
+  "label": "Weeks 9-12 · Eval infra, agents, MCP, guardrails",
+  "goal": "Evals in CI, a hand-rolled agent, an MCP server, a red-team pass rate — and the job search open and running.",
   "weeks": [
     {
       "id": "w09",
       "n": 9,
       "phase": "m3",
-      "start": "2026-11-02",
-      "end": "2026-11-08",
-      "title": "Generation evals + tracing (self-contained before the pause)",
-      "why": "Retrieval evals answer 'did we find it'. Generation evals answer 'did we use it honestly'. This week is deliberately built as a closed unit — you will pause for three weeks after it, so it ends with nothing half-finished.",
-      "hours": 14,
+      "start": "2026-12-28",
+      "end": "2027-01-03",
+      "title": "Evals as CI, cost per request, and the resume",
+      "why": "Two weeks merged, and the custom dashboard is cut — Langfuse already draws it. What stays is the distinction that defines the job title: a notebook that computes recall is homework, a CI job that blocks a merge when recall drops is engineering. The week also rewrites your resume, because from Week 10 the job search runs in parallel and you do not get a dedicated week for it.",
+      "hours": 20.0,
       "tasks": [
         {
           "id": "w09.1",
-          "t": "Faithfulness / groundedness — is every claim supported by a retrieved chunk? This is how you measure hallucination.",
+          "t": "Convert eval.py into a pytest suite with real assertions and thresholds.",
+          "h": 2.5,
+          "d": 1
+        },
+        {
+          "id": "w09.2",
+          "t": "Run it in GitHub Actions on every PR. Free for public repos. Cache the model downloads so it stays fast and free.",
           "h": 2.5,
           "d": 1,
           "dEnd": 2
         },
         {
-          "id": "w09.2",
-          "t": "Answer relevance and context precision. Know the difference between 'wrong answer' and 'right answer, wrong reason'.",
+          "id": "w09.3",
+          "t": "Regression gates: fail the build if recall@5 drops more than 2 points from the committed baseline. Screenshot the failing build — it is interview material.",
           "h": 2,
-          "d": 2,
-          "dEnd": 3
+          "d": 2
         },
         {
-          "id": "w09.3",
-          "t": "LLM-as-judge: write a rubric, use a stronger model as judge, and beware position bias and self-preference bias",
-          "h": 3,
+          "id": "w09.4",
+          "t": "Version your golden set. Treat it like a schema migration: when it changes, the commit says why.",
+          "h": 1.5,
+          "d": 3
+        },
+        {
+          "id": "w09.5",
+          "t": "Structured logging with a trace id threaded through the whole request, and spans for retrieval / rerank / generation. Find out where the time actually goes — it is rarely where you think.",
+          "h": 2,
           "d": 3,
           "dEnd": 4
         },
         {
-          "id": "w09.4",
-          "t": "CALIBRATE the judge: label 30 examples yourself, measure judge-vs-you agreement. An uncalibrated judge is a random number generator.",
-          "h": 2.5,
-          "d": 4,
-          "dEnd": 6
+          "id": "w09.6",
+          "t": "Token accounting per request: input, output, cached. Compute cost per request and per user session. Use Langfuse's cost view — do not build a dashboard.",
+          "h": 2,
+          "d": 4
         },
         {
-          "id": "w09.5",
-          "t": "Set up Langfuse (free tier or self-host) or Arize Phoenix (fully OSS). Trace one full RAG request end to end.",
+          "id": "w09.7",
+          "t": "p50 / p95 / p99 latency. Know why p95 matters and why averages lie. Write yours down.",
+          "h": 1.5,
+          "d": 5
+        },
+        {
+          "id": "w09.8",
+          "t": "AT WORK: pitch one AI feature to your manager using the workflow list from Week 0. Ask for 3 hours a week. 'Production' on a resume outranks 'personal project'.",
           "h": 2,
+          "d": 5
+        },
+        {
+          "id": "w09.9",
+          "t": "FUNNEL: rewrite your resume around METRICS. Every bullet — what you built, what it measured, what changed. Delete every bullet without a number in it.",
+          "h": 2.5,
           "d": 6
         },
         {
-          "id": "w09.6",
-          "t": "PAUSE PREP: write a handover note to your future self — what you were doing, what is broken, what is next, how to restart the stack in one command",
-          "h": 2,
+          "id": "w09.10",
+          "t": "FUNNEL: build a target list of 40 companies — product cos, funded startups, GCCs. Explicitly EXCLUDE service companies; they will anchor you at 7-9 LPA.",
+          "h": 1.5,
           "d": 6
         }
       ],
       "resources": [
         {
-          "type": "blog",
-          "label": "Eugene Yan — LLM evaluators (judges), biases and how to calibrate",
-          "url": "https://eugeneyan.com/writing/llm-evaluators/",
-          "id": "w09.r0",
+          "type": "doc",
+          "label": "promptfoo — open-source prompt/RAG evaluation and red-teaming",
+          "url": "https://www.promptfoo.dev/docs/intro/",
           "role": "primary",
-          "task": "w09.3"
+          "task": "w09.1",
+          "id": "w09.r0"
         },
         {
           "type": "doc",
-          "label": "Langfuse — open-source LLM observability, generous free tier",
-          "url": "https://langfuse.com/docs",
-          "id": "w09.r1",
+          "label": "GitHub Actions — Python workflow quickstart",
+          "url": "https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-python",
           "role": "primary",
-          "task": "w09.5"
+          "task": "w09.2",
+          "id": "w09.r1"
         },
         {
           "type": "doc",
-          "label": "Arize Phoenix — fully open-source tracing and evals",
-          "url": "https://arize.com/docs/phoenix",
-          "id": "w09.r2",
+          "label": "OpenTelemetry for LLM apps — semantic conventions for GenAI",
+          "url": "https://opentelemetry.io/docs/specs/semconv/gen-ai/",
           "role": "reference",
-          "task": "w09.5"
+          "task": "w09.5",
+          "id": "w09.r2"
+        },
+        {
+          "type": "doc",
+          "label": "Langfuse — cost tracking and sessions",
+          "url": "https://langfuse.com/docs/model-usage-and-cost",
+          "role": "primary",
+          "task": "w09.6",
+          "id": "w09.r3"
         },
         {
           "type": "blog",
-          "label": "Anthropic — creating strong empirical evaluations",
-          "url": "https://docs.claude.com/en/docs/test-and-evaluate/develop-tests",
-          "id": "w09.r3",
-          "role": "primary",
-          "task": "w09.1"
+          "label": "levels.fyi India — calibrate your salary ask with data",
+          "url": "https://www.levels.fyi/t/software-engineer/locations/india",
+          "role": "reference",
+          "task": "w09.10",
+          "id": "w09.r4"
+        },
+        {
+          "type": "blog",
+          "label": "Chip Huyen — building LLM applications for production",
+          "url": "https://huyenchip.com/2023/04/11/llm-engineering.html",
+          "role": "background",
+          "id": "w09.r5"
         }
       ],
-      "deliverable": "An end-to-end traced RAG pipeline + a calibrated LLM judge with a measured agreement rate against your own labels. Plus a handover note.",
-      "checkpoint": "Your judge scores your system 4.6/5. Why is that number meaningless on its own, and what makes it meaningful?"
+      "code": [],
+      "deliverable": "A CI pipeline that blocks a recall regression, a cost-per-request number, and a resume where every bullet has a number in it.",
+      "checkpoint": "What does one request cost you, which stage dominates p95, and what happens to a PR that drops recall@5 by 3 points?"
     },
     {
       "id": "w10",
       "n": 10,
       "phase": "m3",
-      "status": "gap",
-      "start": "2026-11-09",
-      "end": "2026-11-15",
-      "title": "PARKED — week 1 of 3",
-      "why": "Planned disruption. This is scheduled, not a failure. The roadmap accounts for it; do not try to 'catch up' by cramming, and do not feel behind. Your Week 9 handover note is waiting.",
-      "hours": 0,
+      "start": "2027-01-04",
+      "end": "2027-01-10",
+      "title": "Agents from scratch — and the funnel opens",
+      "why": "You wrote a tool loop in Week 4. An agent is that loop plus state, planning, memory and termination logic. Build it by hand at full strength before any framework touches it. From this week on, every single week carries a 3-hour funnel block — applications, referrals, mocks. That is how 13 weeks still contains a job search: it runs beside the build instead of after it.",
+      "hours": 20.0,
       "tasks": [
         {
           "id": "w10.1",
-          "t": "OPTIONAL, ZERO PRESSURE: if you get a spare hour, watch something passive. No laptop required.",
-          "h": 0,
+          "t": "Re-read Anthropic's Building Effective Agents. Learn the workflow-vs-agent distinction — and that most problems want a workflow.",
+          "h": 1.5,
           "d": 1
-        }
-      ],
-      "resources": [
+        },
         {
-          "type": "video",
-          "label": "3Blue1Brown — Neural networks series (pure watching, no setup)",
-          "url": "https://www.youtube.com/playlist?list=PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi",
-          "id": "w10.r0",
-          "role": "background"
-        }
-      ],
-      "deliverable": "Nothing. That is the point.",
-      "checkpoint": ""
-    },
-    {
-      "id": "w11",
-      "n": 11,
-      "phase": "m3",
-      "status": "gap",
-      "start": "2026-11-16",
-      "end": "2026-11-22",
-      "title": "PARKED — week 2 of 3",
-      "why": "Still parked. Protect the pause — half-studying during a disruption produces guilt without learning.",
-      "hours": 0,
-      "tasks": [
+          "id": "w10.2",
+          "t": "The patterns: prompt chaining, routing, parallelisation, orchestrator-workers, evaluator-optimiser. Implement two of them.",
+          "h": 3.5,
+          "d": 1,
+          "dEnd": 2
+        },
         {
-          "id": "w11.1",
-          "t": "OPTIONAL: podcasts or talks while commuting. Latent Space, or any conference talk on LLM evals.",
-          "h": 0,
-          "d": 1
+          "id": "w10.3",
+          "t": "ReAct: reason -> act -> observe. Implement it, then measure whether the reasoning step actually helps on your task. Sometimes it does not.",
+          "h": 2.5,
+          "d": 2,
+          "dEnd": 3
+        },
+        {
+          "id": "w10.4",
+          "t": "Agent state and memory: scratchpad, conversation compaction, what to keep vs summarise when the context window fills.",
+          "h": 2.5,
+          "d": 3,
+          "dEnd": 4
+        },
+        {
+          "id": "w10.5",
+          "t": "Termination: max iterations, cost ceilings, loop detection, and a stop condition the model cannot talk its way past.",
+          "h": 2,
+          "d": 4
+        },
+        {
+          "id": "w10.6",
+          "t": "BUILD: a hand-rolled agent that completes a real multi-step task against your data. No framework imports.",
+          "h": 2,
+          "d": 5
+        },
+        {
+          "id": "w10.7",
+          "t": "FUNNEL: rewrite your LinkedIn headline and About around AI Engineer keywords — RAG, evals, LLM, FastAPI, agents, vector search. Post your Week 7 before/after table.",
+          "h": 2,
+          "d": 6
+        },
+        {
+          "id": "w10.8",
+          "t": "FUNNEL: send the first 20 applications. Prioritise referrals — cold applications convert at ~2%, referrals at ~20%. Track every one in a sheet.",
+          "h": 3,
+          "d": 6
+        },
+        {
+          "id": "w10.9",
+          "t": "FUNNEL: write your 3-minute project pitch and rehearse it out loud until it bores you.",
+          "h": 1,
+          "d": 6
         }
       ],
       "resources": [
         {
           "type": "blog",
-          "label": "Latent Space — the AI engineer podcast/newsletter (free)",
-          "url": "https://www.latent.space/",
-          "id": "w11.r0",
-          "role": "background"
+          "label": "Anthropic — Building Effective Agents (the single most-cited free piece in the field; read it twice)",
+          "url": "https://www.anthropic.com/engineering/building-effective-agents",
+          "role": "primary",
+          "task": "w10.1",
+          "id": "w10.r0"
+        },
+        {
+          "type": "course",
+          "label": "HF AI Agents Course — free, 5 units + capstone, 200k+ certified",
+          "url": "https://huggingface.co/learn/agents-course/unit0/introduction",
+          "role": "primary",
+          "task": "w10.2",
+          "id": "w10.r1"
+        },
+        {
+          "type": "blog",
+          "label": "ReAct: synergizing reasoning and acting (paper)",
+          "url": "https://arxiv.org/abs/2210.03629",
+          "role": "reference",
+          "task": "w10.3",
+          "id": "w10.r2"
+        },
+        {
+          "type": "blog",
+          "label": "Anthropic — effective context engineering for AI agents",
+          "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+          "role": "primary",
+          "task": "w10.4",
+          "id": "w10.r3"
+        },
+        {
+          "type": "blog",
+          "label": "Anthropic — interviewing tips (applies broadly to AI eng roles)",
+          "url": "https://www.anthropic.com/candidate-resources",
+          "role": "reference",
+          "task": "w10.9",
+          "id": "w10.r4"
         }
       ],
-      "deliverable": "Nothing.",
-      "checkpoint": ""
+      "code": [],
+      "deliverable": "A framework-free agent that completes a multi-step task with a cost ceiling and loop detection, plus 20 applications sent.",
+      "checkpoint": "When is an agent the wrong answer and a workflow the right one? And what stops your agent from looping forever or spending Rs 500 on one question?"
+    },
+    {
+      "id": "w11",
+      "n": 11,
+      "phase": "m3",
+      "start": "2027-01-11",
+      "end": "2027-01-17",
+      "title": "Tool design, MCP, and LangGraph in one week",
+      "why": "LangGraph loses its dedicated week and gets a single 4.5-hour sitting instead — which is all it needs once you have written the loop twice by hand. The order matters more than the hours: hand-rolled first, framework second, and the written comparison between them is a better interview answer than either implementation alone. Agent quality is mostly tool quality, so tool design keeps the bulk of the week.",
+      "hours": 20.0,
+      "tasks": [
+        {
+          "id": "w11.1",
+          "t": "Tool description as prompt engineering: rewrite your worst tool description, measure correct-call rate before and after.",
+          "h": 2,
+          "d": 1
+        },
+        {
+          "id": "w11.2",
+          "t": "Return values matter: return what the model needs, not your full DB row. Token bloat degrades reasoning.",
+          "h": 1.5,
+          "d": 1
+        },
+        {
+          "id": "w11.3",
+          "t": "Error messages as instructions: make failures tell the model how to fix the call.",
+          "h": 1.5,
+          "d": 2
+        },
+        {
+          "id": "w11.4",
+          "t": "Learn MCP: servers, clients, tools / resources / prompts, transports.",
+          "h": 2.5,
+          "d": 2,
+          "dEnd": 3
+        },
+        {
+          "id": "w11.5",
+          "t": "BUILD: an MCP server exposing your real data. Connect it to Claude Desktop or Claude Code and use it for actual work — that is the test of whether the tools are any good.",
+          "h": 3.5,
+          "d": 3,
+          "dEnd": 4
+        },
+        {
+          "id": "w11.6",
+          "t": "Tool-selection evals: given 20 queries, does the agent pick the right tool? Measure it exactly like retrieval.",
+          "h": 1.5,
+          "d": 4
+        },
+        {
+          "id": "w11.7",
+          "t": "LangGraph in one sitting: State, nodes, edges, conditional edges, checkpointing, and a human-in-the-loop interrupt before a destructive tool. Map every concept back to your hand-rolled loop.",
+          "h": 3,
+          "d": 5,
+          "dEnd": 6
+        },
+        {
+          "id": "w11.8",
+          "t": "PORT your Week 10 agent to LangGraph. Write down what got easier and what got hidden. That comparison is the interview answer — it is the entire reason the framework came second.",
+          "h": 1.5,
+          "d": 6
+        },
+        {
+          "id": "w11.9",
+          "t": "FUNNEL: 15 more applications and 10 referral asks. Do one mock interview, however badly it goes. Going badly now is the point.",
+          "h": 3,
+          "d": 6
+        }
+      ],
+      "resources": [
+        {
+          "type": "blog",
+          "label": "Anthropic — Writing effective tools for agents",
+          "url": "https://www.anthropic.com/engineering/writing-tools-for-agents",
+          "role": "primary",
+          "task": "w11.1",
+          "id": "w11.r0"
+        },
+        {
+          "type": "doc",
+          "label": "Model Context Protocol — spec and quickstart",
+          "url": "https://modelcontextprotocol.io/",
+          "role": "primary",
+          "task": "w11.4",
+          "id": "w11.r1"
+        },
+        {
+          "type": "repo",
+          "label": "MCP Python SDK",
+          "url": "https://github.com/modelcontextprotocol/python-sdk",
+          "role": "reference",
+          "task": "w11.5",
+          "id": "w11.r2"
+        },
+        {
+          "type": "doc",
+          "label": "LangGraph docs and tutorials",
+          "url": "https://langchain-ai.github.io/langgraph/",
+          "role": "primary",
+          "task": "w11.7",
+          "id": "w11.r3"
+        },
+        {
+          "type": "course",
+          "label": "HF Agents Course Unit 2 — LangGraph (free, hands-on)",
+          "url": "https://huggingface.co/learn/agents-course/unit2/langgraph/introduction",
+          "role": "primary",
+          "task": "w11.7",
+          "id": "w11.r4"
+        },
+        {
+          "type": "doc",
+          "label": "Pramp / Exponent free mock interview matching",
+          "url": "https://www.pramp.com/",
+          "role": "primary",
+          "task": "w11.9",
+          "id": "w11.r5"
+        },
+        {
+          "type": "doc",
+          "label": "smolagents — HuggingFace's minimal agent library (read the source, it is tiny)",
+          "url": "https://huggingface.co/docs/smolagents/index",
+          "role": "reference",
+          "id": "w11.r6"
+        }
+      ],
+      "code": [],
+      "deliverable": "A working MCP server over your real data with a tool-selection accuracy number, plus the same agent built twice and a written comparison.",
+      "checkpoint": "What makes a tool description good, and what did LangGraph hide from you that you had to handle yourself?"
     },
     {
       "id": "w12",
       "n": 12,
       "phase": "m3",
-      "status": "gap",
-      "start": "2026-11-23",
-      "end": "2026-11-29",
-      "title": "PARKED — week 3 of 3 · re-entry ramp",
-      "why": "Last parked week. In the final 2 days, do one 30-minute action only: open the repo and run the test suite. Nothing else. The goal is to remove the activation energy for Week 13.",
-      "hours": 1,
+      "start": "2027-01-18",
+      "end": "2027-01-24",
+      "title": "Guardrails, red-teaming, PROJECT B ship",
+      "why": "Anyone can demo an agent that works. Being able to say 'here is how it fails, here is what I did about it, and here is the pass rate' is a senior signal at 1.5 years of experience. Project B ships at the end of this week — eight weeks earlier than the original plan, which is the whole point of the compression.",
+      "hours": 20.0,
+      "milestone": "Project B ships",
       "tasks": [
         {
           "id": "w12.1",
-          "t": "Last 2 days only: git pull, docker compose up, run eval.py once. Confirm it still runs. Stop there.",
-          "h": 1,
+          "t": "Prompt injection — direct, and indirect via poisoned RAG documents. Demo the indirect one; it surprises people, including interviewers.",
+          "h": 2.5,
+          "d": 1
+        },
+        {
+          "id": "w12.2",
+          "t": "Input guardrails: validation, allowlists, and why 'ignore previous instructions' filters do not work.",
+          "h": 2,
           "d": 1,
-          "dEnd": 6
+          "dEnd": 2
+        },
+        {
+          "id": "w12.3",
+          "t": "Output guardrails: schema validation, PII detection, and a groundedness gate before any answer is shown — your Week 8 faithfulness metric, now enforced at runtime.",
+          "h": 2.5,
+          "d": 2,
+          "dEnd": 3
+        },
+        {
+          "id": "w12.4",
+          "t": "Blast radius: least-privilege tools, read vs write separation, confirmation on destructive actions, spend caps.",
+          "h": 2,
+          "d": 3,
+          "dEnd": 4
+        },
+        {
+          "id": "w12.5",
+          "t": "Build a red-team suite: 30 adversarial inputs, measure the pass rate, fix, re-measure. Put the suite in CI next to the evals.",
+          "h": 3,
+          "d": 4,
+          "dEnd": 5
+        },
+        {
+          "id": "w12.6",
+          "t": "Read the OWASP Top 10 for LLM Applications and map each item onto your own system. Two of them will be real for you.",
+          "h": 1,
+          "d": 6
+        },
+        {
+          "id": "w12.7",
+          "t": "MILESTONE: PROJECT B — agentic system + MCP server + documented eval harness + before/after metrics table + red-team pass rate, all in one README.",
+          "h": 4,
+          "d": 6
+        },
+        {
+          "id": "w12.8",
+          "t": "FUNNEL: 15 more applications. Keep a log of every question you fluffed in an interview and close that gap the same week.",
+          "h": 3,
+          "d": 6
         }
       ],
-      "resources": [],
-      "deliverable": "A green test run. That is all.",
-      "checkpoint": ""
+      "resources": [
+        {
+          "type": "blog",
+          "label": "Simon Willison on prompt injection (he named it; read the whole tag)",
+          "url": "https://simonwillison.net/tags/prompt-injection/",
+          "role": "reference",
+          "task": "w12.1",
+          "id": "w12.r0"
+        },
+        {
+          "type": "doc",
+          "label": "NVIDIA NeMo Guardrails (open source)",
+          "url": "https://github.com/NVIDIA/NeMo-Guardrails",
+          "role": "reference",
+          "task": "w12.3",
+          "id": "w12.r1"
+        },
+        {
+          "type": "doc",
+          "label": "promptfoo red-teaming — automated adversarial testing",
+          "url": "https://www.promptfoo.dev/docs/red-team/",
+          "role": "primary",
+          "task": "w12.5",
+          "id": "w12.r2"
+        },
+        {
+          "type": "doc",
+          "label": "OWASP Top 10 for LLM Applications (free PDF)",
+          "url": "https://owasp.org/www-project-top-10-for-large-language-model-applications/",
+          "role": "primary",
+          "task": "w12.6",
+          "id": "w12.r3"
+        }
+      ],
+      "code": [],
+      "deliverable": "PROJECT B: an agentic system with a documented eval harness, a before/after metrics table, and a red-team pass rate.",
+      "checkpoint": "Show me an input that breaks your system, and tell me what you changed so it does not break any more."
     }
   ]
 }

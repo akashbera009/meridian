@@ -4,7 +4,7 @@ Personal project workspace.
 
 | path | what | live |
 |---|---|---|
-| [`docs/`](docs/) | **MERIDIAN** — 31-week field manual, self-hosted study tracker | [akashbera009.github.io/meridian](https://akashbera009.github.io/meridian/) |
+| [`docs/`](docs/) | **MERIDIAN** — 17-week field manual (W00–W16), self-hosted study tracker | [akashbera009.github.io/meridian](https://akashbera009.github.io/meridian/) |
 
 `docs/` is the GitHub Pages source (Settings → Pages → branch `main`, folder `/docs`).
 
