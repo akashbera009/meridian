@@ -676,17 +676,17 @@
       ],
       "resources": [
         {
-          "type": "course",
-          "label": "Anthropic Courses — prompt engineering interactive tutorial (free, in-repo notebooks)",
-          "url": "https://github.com/anthropics/courses",
+          "type": "video",
+          "label": "Anthropic — Prompting 101 (25 min). Builds one prompt live, in order: clear instructions → XML section structure → few-shot examples → chain-of-thought → prefilling the assistant turn. Your four sub-topics in the order they matter, and prefill is the one you will not find explained anywhere else.",
+          "url": "https://www.youtube.com/watch?v=ysPbXH0LpIE",
           "id": "w03.r0",
           "role": "primary",
           "task": "w03.6"
         },
         {
           "type": "repo",
-          "label": "Anthropic Cookbook — working recipes for tools, RAG, evals",
-          "url": "https://github.com/anthropics/anthropic-cookbook",
+          "label": "Claude Cookbooks — working recipes for tools, RAG, evals",
+          "url": "https://github.com/anthropics/claude-cookbooks",
           "id": "w03.r1",
           "role": "reference",
           "task": "w03.7"
@@ -793,6 +793,14 @@
           "id": "w03.r13",
           "role": "reference",
           "task": "w03.5"
+        },
+        {
+          "type": "course",
+          "label": "Anthropic — prompt engineering interactive tutorial (notebooks). The hands-on version of the video, one chapter per technique with exercises that grade themselves. Written against Claude 3, so the model ids are stale and the techniques are not.",
+          "url": "https://github.com/anthropics/prompt-eng-interactive-tutorial",
+          "id": "w03.r15",
+          "role": "reference",
+          "task": "w03.6"
         }
       ],
       "code": [
