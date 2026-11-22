@@ -1,313 +1,262 @@
 {
   "id": "m4",
-  "name": "HARDEN",
-  "label": "Month 4 · Eval infrastructure + START APPLYING",
-  "goal": "Turn evals into CI. Then open the job search while you keep building.",
+  "name": "SHIP",
+  "label": "Weeks 13-14 · Docker, deploy, mobile",
+  "goal": "A live URL and an AI mobile app streaming from your own backend. The thing nobody else in the pile has built.",
   "weeks": [
     {
       "id": "w13",
       "n": 13,
       "phase": "m4",
-      "start": "2026-11-30",
-      "end": "2026-12-06",
-      "title": "Re-entry (deliberately light)",
-      "why": "Coming back from three weeks off, the failure mode is starting new material immediately, getting confused, and concluding you have lost it. You have not. This week is intentionally under-loaded: reload context, ship one small thing, rebuild momentum.",
-      "hours": 8,
+      "start": "2027-01-25",
+      "end": "2027-01-31",
+      "title": "Docker and a live URL",
+      "why": "Docker and deploy were two weeks; they are one now, because the goal is not Docker expertise, it is a public URL a hiring manager can click. Image-size golf is cut. AWS stays as vocabulary only — you need to answer 'where would you run this', not run it there.",
+      "hours": 20.0,
       "tasks": [
         {
           "id": "w13.1",
-          "t": "Read your own Week 9 handover note and all your site notes from Months 1-2",
+          "t": "Dockerfile fundamentals: layers, caching, .dockerignore, why your image is 4GB. Multi-stage build with uv.",
+          "h": 2,
+          "d": 1
+        },
+        {
+          "id": "w13.2",
+          "t": "Model weights: bake into the image vs mount vs download at boot. Understand the cold-start tradeoff — this is a real interview question for ML-adjacent apps.",
+          "h": 1.5,
+          "d": 1
+        },
+        {
+          "id": "w13.3",
+          "t": "docker compose: api + postgres/pgvector + redis, with healthchecks and depends_on conditions. Fresh clone -> `docker compose up` -> the whole stack. Test it by actually cloning fresh into a new folder.",
+          "h": 3,
+          "d": 2,
+          "dEnd": 3
+        },
+        {
+          "id": "w13.4",
+          "t": "Config and secrets: env vars, .env, and never bake a key into a layer — it stays in the image history even if a later layer deletes it.",
+          "h": 1,
+          "d": 3
+        },
+        {
+          "id": "w13.5",
+          "t": "Deploy the FastAPI backend to a free host: HuggingFace Spaces (Docker SDK), Fly.io or Render. Get a public URL.",
+          "h": 3,
+          "d": 4
+        },
+        {
+          "id": "w13.6",
+          "t": "Managed Postgres free tier for pgvector — Neon or Supabase. Migrate the vector store to it.",
+          "h": 2,
+          "d": 4,
+          "dEnd": 5
+        },
+        {
+          "id": "w13.7",
+          "t": "uvicorn workers, graceful shutdown, /healthz vs /readyz, cold starts, and the honest tradeoffs of keeping a free instance warm.",
           "h": 1.5,
           "d": 5
         },
         {
-          "id": "w13.2",
-          "t": "Re-run the full eval harness. Fix whatever broke (dependency drift, expired keys, model deprecations).",
+          "id": "w13.8",
+          "t": "AWS vocabulary for interviews: EC2, ECS/Fargate, Lambda, S3, ALB, Secrets Manager, CloudWatch. Know what each is FOR and which you would pick for this app. Vocabulary, not a deployment.",
           "h": 2,
           "d": 6
         },
         {
-          "id": "w13.3",
-          "t": "Re-explain the tool loop to yourself from memory, out loud. Check against your Week 4 code.",
+          "id": "w13.9",
+          "t": "Put the live URL in the README and on the resume.",
           "h": 1,
           "d": 6
         },
         {
-          "id": "w13.4",
-          "t": "Ship ONE small improvement to the RAG pipeline and measure it. Any improvement. The point is a green delta.",
-          "h": 2.5,
-          "d": 6
-        },
-        {
-          "id": "w13.5",
-          "t": "Re-plan: look at the remaining weeks and adjust anything that no longer fits your life",
-          "h": 1,
+          "id": "w13.10",
+          "t": "FUNNEL: one mock interview, plus an architecture walkthrough rehearsal — one diagram, five tradeoffs, out loud. At 2 YOE this IS the system design round; it just arrives disguised as 'walk me through your project'.",
+          "h": 3,
           "d": 6
         }
       ],
-      "resources": [],
-      "deliverable": "A working stack, one measured improvement, and your head back in the game.",
-      "checkpoint": "Do you still believe you can do this? If yes, the pause cost you three weeks and nothing else."
+      "resources": [
+        {
+          "type": "doc",
+          "label": "Docker — build best practices",
+          "url": "https://docs.docker.com/build/building/best-practices/",
+          "role": "primary",
+          "task": "w13.1",
+          "id": "w13.r0"
+        },
+        {
+          "type": "doc",
+          "label": "uv in Docker — official integration guide",
+          "url": "https://docs.astral.sh/uv/guides/integration/docker/",
+          "role": "reference",
+          "task": "w13.1",
+          "id": "w13.r1"
+        },
+        {
+          "type": "doc",
+          "label": "HuggingFace Spaces — free hosting for demos (Docker SDK supported)",
+          "url": "https://huggingface.co/docs/hub/spaces",
+          "role": "primary",
+          "task": "w13.5",
+          "id": "w13.r2"
+        },
+        {
+          "type": "doc",
+          "label": "Fly.io — free allowance and deploy docs",
+          "url": "https://fly.io/docs/languages-and-frameworks/python/",
+          "role": "reference",
+          "task": "w13.5",
+          "id": "w13.r3"
+        },
+        {
+          "type": "doc",
+          "label": "Neon — free Postgres with pgvector",
+          "url": "https://neon.tech/docs/extensions/pgvector",
+          "role": "primary",
+          "task": "w13.6",
+          "id": "w13.r4"
+        },
+        {
+          "type": "video",
+          "label": "freeCodeCamp — AWS Cloud Practitioner full course (free, enough for JD vocabulary)",
+          "url": "https://www.youtube.com/watch?v=NhDYbskXRgc",
+          "role": "background",
+          "task": "w13.8",
+          "id": "w13.r5"
+        },
+        {
+          "type": "video",
+          "label": "freeCodeCamp — Docker full course (free)",
+          "url": "https://www.youtube.com/watch?v=fqMOX6JJhGo",
+          "role": "background",
+          "id": "w13.r6"
+        }
+      ],
+      "code": [],
+      "deliverable": "A fresh clone plus `docker compose up` brings the whole stack up locally, and a public URL anyone can hit, backed by managed Postgres + pgvector.",
+      "checkpoint": "What is in your image, why is it that size, and what would you change to run this on ECS instead of a free tier?"
     },
     {
       "id": "w14",
       "n": 14,
       "phase": "m4",
-      "start": "2026-12-07",
-      "end": "2026-12-13",
-      "title": "Evals as infrastructure, not a script",
-      "why": "A notebook that computes recall is a homework exercise. A CI job that blocks a merge when recall drops is engineering. This distinction is what makes an 'AI Engineer' rather than someone who did an LLM course.",
-      "hours": 14,
+      "start": "2027-02-01",
+      "end": "2027-02-07",
+      "title": "PROJECT A SHIP — streaming into the mobile app",
+      "why": "Your unfair advantage, and the reason you beat ML-bootcamp candidates: they cannot build this. Two weeks merged into one, so semantic caching becomes a read instead of a build and model routing gets 90 minutes. What is protected is the React Native streaming path, because almost nobody applying for these roles has streamed LLM tokens into a native app on a flaky mobile network.",
+      "hours": 20.0,
+      "milestone": "Project A ships",
       "tasks": [
         {
           "id": "w14.1",
-          "t": "Convert eval.py into a pytest suite with real assertions and thresholds",
-          "h": 2.5,
+          "t": "SSE consumption in React Native: fetch streaming limits, react-native-sse, WebSocket fallback. Handle backgrounding and reconnect.",
+          "h": 3,
           "d": 1,
           "dEnd": 2
         },
         {
           "id": "w14.2",
-          "t": "Run it in GitHub Actions on every PR. Free for public repos.",
-          "h": 2.5,
+          "t": "RN chat UI: token streaming, citations rendered from the retrieved chunks, loading and error states.",
+          "h": 3,
           "d": 2,
           "dEnd": 3
         },
         {
           "id": "w14.3",
-          "t": "Regression gates: fail the build if recall@5 drops more than 2 points from the committed baseline",
-          "h": 2,
-          "d": 3,
-          "dEnd": 4
+          "t": "Perceived latency: time-to-first-token beats total time. Optimise TTFT specifically, and measure it.",
+          "h": 1.5,
+          "d": 3
         },
         {
           "id": "w14.4",
-          "t": "Version your golden set. Treat it like a schema migration — when it changes, say why in the commit.",
+          "t": "Provider prompt caching — restructure prompts so the static prefix is cacheable, then measure the cost drop. Semantic caching: understand the embedding-threshold trick and why a false hit is worse than a miss, but do not build it.",
           "h": 1.5,
-          "d": 4,
-          "dEnd": 5
+          "d": 4
         },
         {
           "id": "w14.5",
-          "t": "Try promptfoo — declarative prompt/model comparison, open source, no signup",
-          "h": 2,
-          "d": 5,
-          "dEnd": 6
+          "t": "Model routing: cheap model for easy queries, expensive for hard. Build the classifier and measure cost saved vs quality lost on your eval set.",
+          "h": 1.5,
+          "d": 4
         },
         {
           "id": "w14.6",
-          "t": "Cache eval runs so CI does not cost you money on every push (and so you can afford to run it often)",
+          "t": "Offline and flaky-network handling. This is the mobile-specific engineering nobody else demos.",
           "h": 1.5,
-          "d": 6
+          "d": 5
         },
         {
           "id": "w14.7",
-          "t": "AT WORK: pitch one AI feature to your manager, using the workflow list from Week 0. Ask for 3 hours a week.",
+          "t": "Auth, per-user data isolation, and per-user spend caps.",
+          "h": 1.5,
+          "d": 5
+        },
+        {
+          "id": "w14.8",
+          "t": "Wire the deployed backend. End-to-end on a real device, over mobile data, not wifi.",
+          "h": 1.5,
+          "d": 6
+        },
+        {
+          "id": "w14.9",
+          "t": "MILESTONE: record a 2-minute demo video. README for a hiring manager — what it does, architecture diagram, metrics table, live link, video at the top.",
           "h": 2,
+          "d": 6
+        },
+        {
+          "id": "w14.10",
+          "t": "FUNNEL: post the demo video on LinkedIn with the metrics table — this does more than 40 cold applications. Then 15 more applications and 10 recruiter messages with the link in them.",
+          "h": 3,
           "d": 6
         }
       ],
       "resources": [
         {
-          "type": "doc",
-          "label": "promptfoo — open-source prompt/RAG evaluation and red-teaming",
-          "url": "https://www.promptfoo.dev/docs/intro/",
-          "id": "w14.r0",
+          "type": "repo",
+          "label": "react-native-sse — SSE client for RN",
+          "url": "https://github.com/binaryminds/react-native-sse",
           "role": "primary",
-          "task": "w14.5"
+          "task": "w14.1",
+          "id": "w14.r0"
         },
         {
           "type": "doc",
-          "label": "GitHub Actions — Python workflow quickstart",
-          "url": "https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-python",
-          "id": "w14.r1",
+          "label": "Expo EAS Build — ship a real installable build free",
+          "url": "https://docs.expo.dev/build/introduction/",
           "role": "primary",
-          "task": "w14.2"
+          "task": "w14.2",
+          "id": "w14.r1"
+        },
+        {
+          "type": "doc",
+          "label": "Anthropic — prompt caching",
+          "url": "https://docs.claude.com/en/docs/build-with-claude/prompt-caching",
+          "role": "primary",
+          "task": "w14.4",
+          "id": "w14.r2"
+        },
+        {
+          "type": "doc",
+          "label": "Gemini — context caching",
+          "url": "https://ai.google.dev/gemini-api/docs/caching",
+          "role": "reference",
+          "task": "w14.4",
+          "id": "w14.r3"
         },
         {
           "type": "blog",
-          "label": "Hamel Husain — creating a LLM-as-a-judge that drives business results",
-          "url": "https://hamel.dev/blog/posts/llm-judge/",
-          "id": "w14.r2",
+          "label": "How to write a README that gets you hired",
+          "url": "https://github.com/matiassingers/awesome-readme",
           "role": "reference",
-          "task": "w14.1"
+          "task": "w14.9",
+          "id": "w14.r4"
         }
       ],
-      "deliverable": "A CI pipeline that runs your evals on every PR and blocks regressions. Screenshot the failing build — it is interview material.",
-      "checkpoint": "Open a PR that makes retrieval worse. Does CI catch it?"
-    },
-    {
-      "id": "w15",
-      "n": 15,
-      "phase": "m4",
-      "start": "2026-12-14",
-      "end": "2026-12-20",
-      "title": "Observability and cost per request",
-      "why": "'What does one request cost you?' is a standard interview question and most candidates have no answer. Having a number — and knowing which component dominates it — puts you immediately above the pile.",
-      "hours": 14,
-      "tasks": [
-        {
-          "id": "w15.1",
-          "t": "Structured logging with a trace id threaded through the whole request",
-          "h": 2,
-          "d": 1,
-          "dEnd": 2
-        },
-        {
-          "id": "w15.2",
-          "t": "Instrument spans: retrieval / rerank / generation. Find out where the time actually goes (it is rarely where you think).",
-          "h": 2.5,
-          "d": 2,
-          "dEnd": 3
-        },
-        {
-          "id": "w15.3",
-          "t": "Token accounting per request: input, output, cached. Compute cost per request and per user session.",
-          "h": 2.5,
-          "d": 3,
-          "dEnd": 4
-        },
-        {
-          "id": "w15.4",
-          "t": "p50 / p95 / p99 latency. Know why p95 matters and averages lie.",
-          "h": 1.5,
-          "d": 4,
-          "dEnd": 5
-        },
-        {
-          "id": "w15.5",
-          "t": "Build a small dashboard (Langfuse UI, or your own FastAPI + a chart) showing cost and latency over time",
-          "h": 3,
-          "d": 5,
-          "dEnd": 6
-        },
-        {
-          "id": "w15.6",
-          "t": "Error taxonomy in prod: rate limits, timeouts, refusals, malformed structured output. Count each.",
-          "h": 2.5,
-          "d": 6
-        }
-      ],
-      "resources": [
-        {
-          "type": "doc",
-          "label": "OpenTelemetry for LLM apps — semantic conventions for GenAI",
-          "url": "https://opentelemetry.io/docs/specs/semconv/gen-ai/",
-          "id": "w15.r0",
-          "role": "reference",
-          "task": "w15.2"
-        },
-        {
-          "type": "doc",
-          "label": "Langfuse — cost tracking and sessions",
-          "url": "https://langfuse.com/docs/model-usage-and-cost",
-          "id": "w15.r1",
-          "role": "primary",
-          "task": "w15.3"
-        },
-        {
-          "type": "blog",
-          "label": "Chip Huyen — building LLM applications for production",
-          "url": "https://huyenchip.com/2023/04/11/llm-engineering.html",
-          "id": "w15.r2",
-          "role": "background"
-        }
-      ],
-      "deliverable": "A dashboard showing cost per request and p95 latency broken down by pipeline stage.",
-      "checkpoint": "What is your cost per request, and which stage dominates it? Answer in one sentence with a number."
-    },
-    {
-      "id": "w16",
-      "n": 16,
-      "phase": "m4",
-      "start": "2026-12-21",
-      "end": "2026-12-27",
-      "title": "OPEN THE JOB SEARCH",
-      "why": "This is where I diverge hardest from the original plan. You are 16 weeks in with a measured RAG system, a CI eval harness, and a cost dashboard — that is already an interviewable profile. Hiring cycles run 6-10 weeks. Start now and offers land while you finish Months 5-7 instead of three months after.",
-      "hours": 16,
-      "tasks": [
-        {
-          "id": "w16.1",
-          "t": "Rewrite your resume around METRICS. Every bullet: what you built, what it measured, what changed. Delete every bullet without a number.",
-          "h": 3,
-          "d": 1,
-          "dEnd": 2
-        },
-        {
-          "id": "w16.2",
-          "t": "Rewrite LinkedIn headline and About. Target: 'AI Engineer' keywords — RAG, evals, LLM, FastAPI, agents, vector search.",
-          "h": 1.5,
-          "d": 2
-        },
-        {
-          "id": "w16.3",
-          "t": "Write the README for the RAG project as if a hiring manager is the only reader. Before/after table above the fold.",
-          "h": 2,
-          "d": 2,
-          "dEnd": 3
-        },
-        {
-          "id": "w16.4",
-          "t": "Build a target list of 40 companies: product cos, funded startups, GCCs. Explicitly EXCLUDE service companies — they will anchor you at 7-9 LPA.",
-          "h": 2,
-          "d": 3,
-          "dEnd": 4
-        },
-        {
-          "id": "w16.5",
-          "t": "Send the first 20 applications. Prioritise referrals — cold applications convert at ~2%, referrals at ~20%.",
-          "h": 3,
-          "d": 4,
-          "dEnd": 5
-        },
-        {
-          "id": "w16.8",
-          "h": 3,
-          "t": "ARCHITECTURE WALKTHROUGH: draw ONE diagram of your RAG system, list the 5 tradeoffs you made and why, rehearse it out loud. At 2 YOE this IS the system design round — it just arrives disguised as 'walk me through your project'.",
-          "d": 5,
-          "dEnd": 6
-        },
-        {
-          "id": "w16.6",
-          "t": "Do one mock interview (Pramp / a friend / record yourself). Expect it to go badly. That is the entire point of doing it now.",
-          "h": 1.5,
-          "d": 6
-        },
-        {
-          "id": "w16.7",
-          "t": "Write your 3-minute project pitch and rehearse it out loud until it is boring to you",
-          "h": 1,
-          "d": 6
-        }
-      ],
-      "resources": [
-        {
-          "type": "blog",
-          "label": "Anthropic — interviewing tips (applies broadly to AI eng roles)",
-          "url": "https://www.anthropic.com/candidate-resources",
-          "id": "w16.r0",
-          "role": "reference",
-          "task": "w16.6"
-        },
-        {
-          "type": "doc",
-          "label": "Pramp / Exponent free mock interview matching",
-          "url": "https://www.pramp.com/",
-          "id": "w16.r1",
-          "role": "primary",
-          "task": "w16.6"
-        },
-        {
-          "type": "blog",
-          "label": "levels.fyi India — calibrate your salary ask with data",
-          "url": "https://www.levels.fyi/t/software-engineer/locations/india",
-          "id": "w16.r2",
-          "role": "reference",
-          "task": "w16.4"
-        }
-      ],
-      "deliverable": "20 applications sent, a metrics-driven resume, and one embarrassing mock interview behind you.",
-      "checkpoint": "Does your resume contain at least three numbers? If not, rewrite it."
+      "code": [],
+      "deliverable": "PROJECT A: a deployed AI mobile app streaming from your own RAG backend, with a live URL and a 2-minute demo video.",
+      "checkpoint": "What is your time-to-first-token, what did caching and routing save you per request, and what happens when the network drops mid-stream?"
     }
   ]
 }

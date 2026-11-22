@@ -20,7 +20,11 @@
 }
 
 *{box-sizing:border-box; min-width:0}
-html,body{margin:0;padding:0; overflow-x:hidden}
+html,body{margin:0;padding:0}
+/* overflow-x:hidden makes html/body a scroll container, which silently kills
+   position:sticky for everything inside — so it is scoped to the narrow
+   widths that actually needed the horizontal clamp. Wide screens keep sticky. */
+@media(max-width:1199px){html,body{overflow-x:hidden}}
 body{
   background:var(--bg); color:var(--fg);
   font-family:var(--mono); font-size:13px; line-height:1.65;
@@ -153,10 +157,32 @@ header{
 .notebtn:hover{color:var(--green)}
 .notebtn.has{color:var(--blue)}
 
+/* ── one visual language: BLUE means "you wrote something here" ──── */
+
 /* a task you've written a note on — thin blue rail down the whole block */
 .task.noted,.task-sub.noted{border-left:2px solid var(--blue); padding-left:6px}
 .task.noted{padding-left:6px}
 .task-sub.noted{padding-left:32px}
+
+/* any note field holding content: blue rail + blue text. The old #dbe3e9
+   was a near-white grey one shade off the empty state (#c5cdd3) — the
+   difference was lightness only, which the eye does not register. Hue is
+   what makes it read as "written", and blue is the signal already in use. */
+textarea.hasnote,input.hasnote{
+  border-left:2px solid var(--blue) !important;
+  color:#8fbdf5 !important;
+  /* background-color, not background — the shorthand would wipe the
+     scroll-shadow background-image set further down */
+  background-color:#0b1116 !important;
+  --nbg:#0b1116;
+}
+
+/* sidebar / heading marker */
+.nmark{
+  color:var(--blue); margin-left:5px; font-size:11px; letter-spacing:.04em;
+  white-space:nowrap;
+}
+.wk.done .nmark{color:var(--blue); opacity:.75}
 
 /* resources + note attached to a task */
 .task-sub{padding:2px 8px 8px 34px; border-bottom:1px solid var(--line)}
@@ -179,7 +205,7 @@ header{
 .note-wrap{margin-top:6px}
 .note-wrap textarea{
   width:100%; min-height:84px; resize:vertical; padding:8px;
-  background:#0a0d0e; color:var(--fg); border:1px solid var(--line);
+  background-color:#0a0d0e; color:var(--fg); border:1px solid var(--line);
   font-family:var(--mono); font-size:12px; line-height:1.6;
 }
 .note-wrap textarea:focus{outline:none; border-color:var(--amber)}
@@ -229,7 +255,7 @@ header{
 /* notes + timer */
 textarea#notes{
   width:100%; min-height:170px; resize:vertical;
-  background:#0a0d0e; color:var(--fg); border:1px solid var(--line);
+  background-color:#0a0d0e; color:var(--fg); border:1px solid var(--line);
   font-family:var(--mono); font-size:12.5px; line-height:1.65; padding:10px;
 }
 textarea#notes:focus{outline:none; border-color:var(--green)}
@@ -311,6 +337,65 @@ textarea#notes:focus{outline:none; border-color:var(--green)}
 .mdi{background:var(--panel2); border:1px solid var(--line); padding:0 4px; font-size:12px}
 .nb-v b,.ed-prev b{color:#e2e8ec}
 
+/* ── lab: read-only multi-file code reference ───────────────────── */
+.lab{border:1px solid var(--line2); background:var(--panel); margin:8px 0 4px}
+.lab-hd{
+  display:flex; gap:10px; align-items:center; padding:8px 10px;
+  background:var(--panel2); cursor:pointer; flex-wrap:wrap;
+}
+.lab-hd:hover{background:#182026}
+.lab-hd:hover .lab-toggle{border-color:var(--green); color:var(--green); background:var(--green-d)}
+.lab-tag{
+  color:var(--green); border:1px solid var(--green-d); background:#0e1a12;
+  font-size:9.5px; letter-spacing:.16em; text-transform:uppercase; padding:1px 6px; flex:none;
+}
+.lab-title{font-size:12px; color:var(--fg); flex:1 1 200px}
+.lab-meta{font-size:10.5px; color:var(--dimmer)}
+.lab-toggle{
+  background:var(--green-d); border:1px solid var(--green); color:var(--green);
+  cursor:pointer; font-family:var(--mono); font-size:11.5px; font-weight:500;
+  padding:4px 12px; letter-spacing:.04em; white-space:nowrap; flex:none;
+}
+.lab-toggle:hover{background:var(--green); color:#0b0e0f}
+.lab.open .lab-toggle{background:none; border-color:var(--line2); color:var(--dim)}
+.lab.open .lab-hd:hover .lab-toggle{border-color:var(--green); color:var(--green)}
+/* closed labs pulse a hairline so the affordance reads at a glance */
+.lab:not(.open){border-color:var(--green-d)}
+.lab:not(.open) .lab-hd{border-left:2px solid var(--green)}
+
+.lab-body{display:none; max-height:70vh; overflow-y:auto; padding:0 10px 10px}
+.lab.open .lab-body{display:block}
+.lab-intro{color:var(--dim); font-size:11.5px; margin:9px 0 8px; line-height:1.6}
+
+.lab-tabs{
+  display:flex; gap:2px; flex-wrap:wrap; position:sticky; top:0; z-index:2;
+  background:var(--panel); padding:2px 0 0; border-bottom:1px solid var(--line2);
+}
+.lab-tab{
+  background:none; border:1px solid transparent; border-bottom:none; cursor:pointer;
+  color:var(--dim); font-family:var(--mono); font-size:11.5px; padding:5px 10px 4px;
+  display:flex; flex-direction:column; gap:1px; line-height:1.3;
+}
+.lab-tab:hover{color:var(--fg); background:var(--panel2)}
+.lab-tab.on{
+  color:var(--green); border-color:var(--line2); background:var(--bg);
+  margin-bottom:-1px; padding-bottom:5px;
+}
+.lab-file{font-size:9.5px; color:var(--dimmer); letter-spacing:.02em}
+.lab-tab.on .lab-file{color:var(--dim)}
+.lab-note{
+  color:#9fb0ba; font-size:11.5px; line-height:1.65; margin:10px 0 2px;
+  border-left:2px solid var(--line2); padding-left:10px;
+}
+.lab-code{margin-top:8px}
+.lab-code pre{max-height:none}
+
+@media(max-width:820px){
+  .lab-body{max-height:60vh; padding:0 6px 8px}
+  .lab-title{flex-basis:100%}
+  .lab-tab{font-size:11px; padding:5px 8px 4px}
+}
+
 /* expand affordance */
 .expand{
   background:none; border:1px solid transparent; color:var(--dimmer); cursor:pointer;
@@ -368,7 +453,7 @@ textarea#notes:focus{outline:none; border-color:var(--green)}
 
 /* deliverable link + checkpoint answer */
 .deliv input,.check textarea{
-  width:100%; margin-top:8px; background:#0a0d0e; color:var(--fg); border:1px solid var(--line);
+  width:100%; margin-top:8px; background-color:#0a0d0e; color:var(--fg); border:1px solid var(--line);
   font-family:var(--mono); font-size:12px; padding:6px 8px;
 }
 .deliv input:focus,.check textarea:focus{outline:none; border-color:var(--green)}
@@ -394,7 +479,8 @@ textarea#notes:focus{outline:none; border-color:var(--green)}
 .nb-k{font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--dimmer); padding-top:2px}
 .nb-k.answer{color:var(--cyan)} .nb-k.task{color:var(--amber)} .nb-k.week{color:var(--green)}
 .nb-q{color:var(--dim); font-size:11.5px; margin-bottom:3px}
-.nb-v{white-space:pre-wrap; font-size:12px}
+/* the notebook renders the same notes, so it carries the same blue */
+.nb-v{white-space:pre-wrap; font-size:12px; color:#8fbdf5}
 mark{background:var(--green-d); color:#e8f5ea; padding:0 1px}
 
 /* milestones */
@@ -423,4 +509,162 @@ mark{background:var(--green-d); color:#e8f5ea; padding:0 1px}
   .task{grid-template-columns:16px 1fr; gap:8px}
   .task .h{display:none}
   .code pre{font-size:11.5px}
+}
+
+/* ── bench: measured results under the deliverable ──────────────── */
+/* amber = something you measured. green is reference, blue is your prose. */
+.bench{border:1px solid var(--line2); background:var(--panel); margin:10px 0}
+.bench:not(.open){border-color:#4a3a12}
+.bench:not(.open) .bench-hd{border-left:2px solid var(--amber)}
+.bench-hd{
+  display:flex; gap:10px; align-items:center; padding:8px 10px;
+  background:var(--panel2); cursor:pointer; flex-wrap:wrap;
+}
+.bench-hd:hover{background:#182026}
+.bench-tag{
+  color:var(--amber); border:1px solid #4a3a12; background:#1a1408;
+  font-size:9.5px; letter-spacing:.16em; text-transform:uppercase; padding:1px 6px; flex:none;
+}
+.bench-title{font-size:12px; color:var(--fg); flex:1 1 200px}
+.bench-toggle{
+  background:#1a1408; border:1px solid var(--amber); color:var(--amber);
+  cursor:pointer; font-family:var(--mono); font-size:11.5px; font-weight:500;
+  padding:4px 12px; letter-spacing:.04em; white-space:nowrap; flex:none;
+}
+.bench-toggle:hover{background:var(--amber); color:#0b0e0f}
+.bench.open .bench-toggle{background:none; border-color:var(--line2); color:var(--dim)}
+.bench.open .bench-hd:hover .bench-toggle{border-color:var(--amber); color:var(--amber)}
+
+.bench-body{display:none; padding:0 10px 10px}
+.bench.open .bench-body{display:block}
+.bench-intro{color:var(--dim); font-size:11.5px; margin:9px 0 8px; line-height:1.6}
+
+/* the table scrolls inside itself — the page never scrolls sideways */
+.bench-scroll{overflow-x:auto; margin:8px 0}
+.bench-tbl{border-collapse:collapse; font-size:11.5px; min-width:100%}
+.bench-tbl th,.bench-tbl td{
+  border:1px solid var(--line2); padding:5px 10px; text-align:right; white-space:nowrap;
+}
+.bench-tbl thead th{
+  background:var(--panel2); color:var(--dim); font-weight:500;
+  font-size:10px; letter-spacing:.1em; text-transform:uppercase;
+}
+.bench-tbl tbody th{
+  text-align:left; color:var(--fg); font-weight:400; background:var(--panel2);
+}
+.bn-hint{display:block; font-size:9.5px; color:var(--dimmer); letter-spacing:.02em}
+.bench-tbl td{color:var(--dim); font-variant-numeric:tabular-nums}
+.bn-win{color:var(--amber)}
+.bench-verdict{
+  color:var(--fg); font-size:11.5px; line-height:1.65; margin:10px 0 2px;
+  border-left:2px solid var(--amber); padding-left:10px;
+}
+.bench-note{
+  width:100%; min-height:70px; resize:vertical; background-color:#0b1116; --nbg:#0b1116;
+  border:1px solid var(--line2); color:var(--fg);
+  font-family:var(--mono); font-size:12px; line-height:1.6; padding:8px 10px;
+}
+.bench-note:focus{outline:none; border-color:var(--amber)}
+
+/* raw per-call rows: first 10 by default, the rest on request */
+.bench-raw{border-top:1px solid var(--line2); margin-top:12px; padding-top:10px}
+.bench-rawhd{
+  display:flex; justify-content:space-between; align-items:center; gap:10px;
+  font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim);
+}
+.bench-rawtog{
+  background:none; border:1px solid var(--line2); color:var(--dim); cursor:pointer;
+  font-family:var(--mono); font-size:11px; padding:3px 10px;
+  letter-spacing:.04em; text-transform:none; white-space:nowrap;
+}
+.bench-rawtog:hover{border-color:var(--amber); color:var(--amber)}
+.bench-rawtbl{font-size:11px}
+.bench-rawtbl tbody th{color:var(--dimmer); font-size:10.5px; text-align:right}
+.bench-rawtbl td{font-variant-numeric:tabular-nums}
+.bench-raw .bn-more{display:none}
+.bench-raw.all .bn-more{display:table-row}
+
+/* ── right rail: the docked timer ───────────────────────────────── */
+/* Empty and zero-width until the timer is moved in, so the pane keeps
+   its full measure on narrower screens. */
+#rail{width:0; flex:0 0 0}
+.timer-man{display:flex; gap:8px; align-items:center}
+
+@media(min-width:1200px){
+  /* body is the scroll container (it has overflow-y:auto), so the sticky
+     card is measured against #rail. The rail must therefore NOT stretch to
+     full page height — align-self:flex-start keeps it card-sized, and the
+     card then pins under the 78px header instead of scrolling away. */
+  #rail{
+    width:250px; flex:0 0 250px; padding:18px 16px 40px;
+    align-self:flex-start; border-left:1px solid var(--line);
+    position:sticky; top:78px;
+    max-height:calc(100vh - 78px); overflow-y:auto;
+  }
+  #rail:empty{border-left:none}
+  #main{max-width:1000px}
+
+  /* docked: one column, so it reads as a panel rather than a toolbar */
+  #timecard.docked{background:var(--panel); border:1px solid var(--line2); padding:10px 12px}
+  #timecard.docked h3{margin-top:0}
+  #timecard.docked .timer{flex-direction:column; align-items:stretch; gap:7px}
+  #timecard.docked .clock{font-size:26px; text-align:center; min-width:0; padding:2px 0}
+  #timecard.docked .timer > .btn{width:100%; padding:7px}
+  #timecard.docked .timer-man{display:flex}
+  #timecard.docked .timer-man input[type=number]{flex:1; min-width:0}
+  #timecard.docked .logs{max-height:190px; overflow-y:auto}
+  #timecard.docked .logrow{font-size:11px}
+}
+
+/* ── notes: "there is more below" ───────────────────────────────────
+   macOS uses overlay scrollbars, so a note with more text than fits looked
+   identical to one that ended there — measured: a plain overflowing div
+   reserves 0px, styled or not. Native scrollbars therefore cannot carry
+   this signal, so the indicator is painted instead.
+
+   Two background layers per edge (Lea Verou's scroll-shadow):
+     · a COVER, background-attachment:local, so it travels with the text and
+       sits exactly at the first/last line
+     · a SHADOW, background-attachment:scroll, pinned to the element edge
+   At the top of the content the cover sits over the shadow and hides it;
+   scroll down and the cover moves away, revealing the fade. Net effect: the
+   blue fade is visible only while there is genuinely more text that way. */
+.tnote, textarea#notes, textarea#answer, .bench-note{
+  --nbg:#0a0d0e;                       /* must match the field's own bg */
+  background-image:
+    linear-gradient(var(--nbg) 40%, rgba(0,0,0,0)),
+    linear-gradient(rgba(0,0,0,0), var(--nbg) 60%),
+    linear-gradient(to bottom, rgba(90,157,237,.55), rgba(90,157,237,0)),
+    linear-gradient(to top,    rgba(90,157,237,.55), rgba(90,157,237,0));
+  background-repeat:no-repeat;
+  background-size:100% 28px, 100% 28px, 100% 16px, 100% 16px;
+  background-position:top, bottom, top, bottom;
+  background-attachment:local, local, scroll, scroll;
+}
+
+/* Kept for platforms that still draw a classic scrollbar (Windows, Linux,
+   or macOS set to "always show"). Harmless where bars are overlay. */
+.tnote::-webkit-scrollbar,
+textarea#notes::-webkit-scrollbar,
+textarea#answer::-webkit-scrollbar,
+.bench-note::-webkit-scrollbar{width:10px}
+.tnote::-webkit-scrollbar-track,
+textarea#notes::-webkit-scrollbar-track,
+textarea#answer::-webkit-scrollbar-track,
+.bench-note::-webkit-scrollbar-track{background:#0a0d0e; border-left:1px solid var(--line)}
+.tnote::-webkit-scrollbar-thumb,
+textarea#notes::-webkit-scrollbar-thumb,
+textarea#answer::-webkit-scrollbar-thumb,
+.bench-note::-webkit-scrollbar-thumb{background:#2e4a6e; border:2px solid #0a0d0e}
+.tnote:hover::-webkit-scrollbar-thumb,
+textarea#notes:hover::-webkit-scrollbar-thumb,
+textarea#answer:hover::-webkit-scrollbar-thumb,
+.bench-note:hover::-webkit-scrollbar-thumb{background:var(--blue)}
+
+/* Firefox ignores ::-webkit-scrollbar; this guard never matches Chrome, so
+   the two never fight over which scrollbar model to use. */
+@supports (-moz-appearance:none){
+  .tnote, textarea#notes, textarea#answer, .bench-note{
+    scrollbar-width:thin; scrollbar-color:#2e4a6e #0a0d0e;
+  }
 }

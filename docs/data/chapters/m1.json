@@ -111,7 +111,386 @@
         }
       ],
       "deliverable": "A benchmark script showing sequential vs concurrent wall time for 50 calls. Screenshot the numbers — you will quote them in an interview.",
-      "checkpoint": "Why does `time.sleep(1)` inside an async function destroy your throughput, but `await asyncio.sleep(1)` does not?"
+      "checkpoint": "Why does `time.sleep(1)` inside an async function destroy your throughput, but `await asyncio.sleep(1)` does not?",
+      "labs": [
+        {
+          "id": "w01.lab.asyncio",
+          "task": "w01.1",
+          "title": "asyncio — the three files you wrote",
+          "note": "Your own code, kept read-only. This is the reference you come back to in Week 4 when the tool loop needs to fire calls concurrently.",
+          "tabs": [
+            {
+              "name": "TaskGroup",
+              "file": "coroutinesio.py",
+              "lang": "python",
+              "note": "Three ways to run coroutines concurrently — and why only one of them fails safely. create_task orphans siblings on error; gather propagates but leaves them running; TaskGroup cancels the group and raises an ExceptionGroup. Structured concurrency.",
+              "body": "import asyncio\n\nasync def fetch_data(name, delay):\n    print(f\"Starting task {name}\")\n    await asyncio.sleep(delay)\n    print(f\"Finished task {name}\")\n    return f\"Result of task {name}\"\n\n\nasync def main():\n    # we can start run each task concurrently via \n    # 1. first approach -> \n    # task1 = asyncio.create_task(fetch_data(\"Task 1\", 1))\n    # task2 = asyncio.create_task(fetch_data(\"Task 2\", 2))\n    # task3 = asyncio.create_task(fetch_data(\"Task 3\", 3))\n\n    # 2. second approach -> [gather]\n    # result = await asyncio.gather(fetch_data(\"Task 1\", 1), fetch_data(\"Task 2\", 2), fetch_data(\"Task 3\", 3))\n    # print(result)\n\n    #3rd approad [Task group]\n    tasks =[]\n    async with asyncio.TaskGroup() as tg:\n        for i , sleep_time in enumerate([1, 2, 3], start  = 1 ):\n            task = tg.create_task(fetch_data(i, sleep_time))\n            tasks.append(task)\n\n    results = [task.result() for task in tasks]\n    print(results)\n\n# Approach 1 (asyncio.create_task manually): if task2 raises an exception, nothing automatically cancels task1/task3 or even surfaces the error unless you explicitly await each task and check. Tasks can fail silently — you might never notice unless you happen to await them.\n# Approach 2 (asyncio.gather): better, since it does propagate the first exception raised. But by default it does not cancel the other still-running tasks when one fails — they keep running in the background orphaned, unless you pass return_exceptions=True and handle it yourself, which is easy to forget.\n# Approach 3 (TaskGroup): if any task inside the group raises, it automatically cancels all the other sibling tasks, waits for them to finish cancelling, and then raises an ExceptionGroup containing everything that failed. It's structured concurrency — no dangling tasks, no silent failures. This is the same idea Trio pioneered and Python later adopted natively.\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n"
+            },
+            {
+              "name": "Lock",
+              "file": "coroutines_lock.py",
+              "lang": "python",
+              "note": "asyncio.Lock serialises a critical section: five tasks want the shared counter, exactly one gets it at a time. Async code is single-threaded but still interleaves at every await — which is where races appear.",
+              "body": "import asyncio\n\n# A shared lock \nshared_resource = 0\n\n# A async lock \nlock = asyncio.Lock()\n\n\n# idea is that 5 tasks want to modify the shared_resource at the same time \n# but there will be a lock , so that only 1 task at a time can modify the resource \nasync def modify_shared_lock():\n    global shared_resource\n    async with lock :\n        #enterine  \n        print('Entering criticle section :[resource before modifiction]' , shared_resource)\n        await asyncio.sleep(1)\n        shared_resource += 1 \n        print('Exit criticle section :[resource after modifiction]' , shared_resource)\n\n\nasync def main ():\n    await asyncio.gather(*[modify_shared_lock() for i in range(5)])\n\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n"
+            },
+            {
+              "name": "Semaphore",
+              "file": "coroutine_semaphore.py",
+              "lang": "python",
+              "note": "A Lock of size N. This is the rate limiter you will use against every LLM provider — Semaphore(5) means five requests in flight, the rest queue. Week 1's build task is exactly this.",
+              "body": "# A semaphore is a concurrency-control mechanism that limits how many tasks can access something at the same time.\nimport asyncio\n\nasync def access_resource(semaphore, resource_id):\n    async with semaphore:\n        # simulate accessing a limited resource \n        print('accessing resource' , resource_id)\n        await asyncio.sleep(1)\n        print('exiting resource' , resource_id)\n\nasync def main():\n    semaphore = asyncio.Semaphore(2) # allow 2 concurrent accesses to the resource at a time \n    tasks = [access_resource(semaphore, i) for i in range(5)]\n    await asyncio.gather(*tasks)\n\nif __name__ == '__main__':\n    asyncio.run(main())\n"
+            }
+          ]
+        },
+        {
+          "id": "w01.lab.assignment",
+          "task": "w01.7",
+          "title": "your answer — 50 calls, Semaphore(5), backoff",
+          "note": "The build you shipped. Semaphore caps in-flight calls, 429s back off exponentially (honouring retry-after when the server sends one), and timing is measured per-call so p50/p95 are real percentiles rather than an average that hides the tail.",
+          "tabs": [
+            {
+              "name": "assignment.py",
+              "file": "03httpx/assignment.py",
+              "lang": "python",
+              "note": "USE_GROQ flips the backend without touching the runner, report, or main — the retry loop lives in call_llm_once, the concurrency cap in call_with_semaphore.",
+              "body": "import os\nimport asyncio\nimport statistics\nimport time\nimport httpx\nfrom dotenv import load_dotenv\n\n# root .env lives one level up from this file (03httpx/), not inside it\nload_dotenv(dotenv_path=\"../.env\")\n\ntotal_calls = 50\nsemaphore_concurrency = 5\n\nOLLAMA_URL = \"http://localhost:11434/api/chat\"\nGROQ_URL = \"https://api.groq.com/openai/v1/chat/completions\"\nGROQ_API_KEY = os.getenv(\"GROQ_LEARl_API_KEY\")\n\n# Flip this to switch which backend call_llm_once hits, without touching\n# run_sequential / run_concurrent / report / main at all.\nUSE_GROQ = False\n\n\nasync def call_llm_once(prompt: str) -> str:\n    \"\"\"Make one LLM call, retrying on 429 with exponential backoff.\n    Return the model's text response (timing happens in the caller).\"\"\"\n    if USE_GROQ:\n        payload = {\n            \"model\": \"openai/gpt-oss-120b\",\n            \"messages\": [{\"role\": \"user\", \"content\": prompt}],\n            \"stream\": False,\n        }\n        headers = {\"Authorization\": f\"Bearer {GROQ_API_KEY}\"}\n        max_retries = 5\n        delay = 1.0\n        async with httpx.AsyncClient(timeout=None) as client:\n            for attempt in range(max_retries):\n                response = await client.post(\n                    GROQ_URL,\n                    json=payload,\n                    headers=headers,\n                    timeout=30,\n                )\n                if response.status_code == 429:\n                    # Prefer the server's own hint if it gives one,\n                    # otherwise fall back to our doubling delay.\n                    retry_after = response.headers.get(\"retry-after\")\n                    wait = float(retry_after) if retry_after else delay\n                    await asyncio.sleep(wait)\n                    delay *= 2\n                    continue\n\n                response.raise_for_status()\n                # Groq follows the OpenAI response shape — choices[0].message,\n                # not Ollama's flat message.content.\n                return response.json()[\"choices\"][0][\"message\"][\"content\"]\n\n            raise RuntimeError(f\"Gave up after {max_retries} retries (429s)\")\n\n    payload = {\n        \"model\":\"llama3.2:3b\",\n        \"messages\": [{\"role\": \"user\", \"content\": prompt}],\n        \"stream\":False\n    }\n    async with httpx.AsyncClient(timeout=None) as client :\n        response = await client.post(\n            OLLAMA_URL,\n            json=payload,\n            timeout=30,\n        )\n        response.raise_for_status()\n        msg = response.json()[\"message\"][\"content\"]\n        return msg\n\n\nasync def call_with_semaphore(sem: asyncio.Semaphore, prompt: str) -> float:\n    \"\"\"Wrap call_llm_once so only `sem`'s permit-count run concurrently.\"\"\"\n    start = time.perf_counter()\n    async with sem:\n        await call_llm_once(prompt)\n    end = time.perf_counter()\n    return end - start\n\n\nasync def run_concurrent(prompts: list[str], concurrency: int = 5) -> list[float]:\n    \"\"\"Fire all prompts concurrently, capped at `concurrency` in flight.\n    Return the list of per-call durations.\"\"\"\n    tasks = []\n    base_semaphore = asyncio.Semaphore(concurrency)\n    tasks = [ call_with_semaphore(base_semaphore, prompts[i]) for i in range(len(prompts))]\n    result = await asyncio.gather(*tasks,return_exceptions=True) # if one falis will fails nothing will fall \n    return result\n\nasync def run_sequential(prompts: list[str]) -> list[float]:\n    \"\"\"Fire all prompts one at a time, no concurrency. For comparison.\"\"\"\n    durations = []\n    for i in range(len(prompts)):\n        start = time.perf_counter()\n        await call_llm_once(prompts[i])\n        end = time.perf_counter()\n        durations.append(end - start)\n    return durations\n\n\n\ndef report(label: str, durations: list[float], wall_time: float):\n    \"\"\"Print p50, p95, and total wall time for a batch of calls.\"\"\"\n    # statistics.quantiles(data, n=100) splits `data` into 100 equal-size\n    # groups and returns the 99 cut points between them. Index 49 is the\n    # boundary that has 50% of values below it (median = p50); index 94\n    # is the one with 95% of values below it (p95). `n=100` is what makes\n    # the indices line up with \"percentile\" numbers directly.\n    percentiles = statistics.quantiles(durations, n=100)\n    p50 = percentiles[49]\n    p95 = percentiles[94]\n\n    print(f\"\\n--- {label} ---\")\n    print(f\"  calls:      {len(durations)}\")\n    print(f\"  p50:        {p50:.3f}s\")\n    print(f\"  p95:        {p95:.3f}s\")\n    print(f\"  wall time:  {wall_time:.3f}s\")\n\n\nasync def main():\n    prompts = [f\"Say the number {i}\" for i in range(total_calls)]\n\n    # --- run and time the sequential version ---\n    # --- run and time the concurrent (Semaphore(5)) version ---\n    # --- report() both, so they're easy to compare side by side ---\n\n    concurrent_results = await run_concurrent(prompts ,concurrency= semaphore_concurrency) \n    print(concurrent_results)\n\n    # sequential_results = await run_sequential(prompts)\n    # print(\"time table\" , sequential_results)\n\n    # await call_llm_once(\"how are u?\")\n\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n"
+            },
+            {
+              "name": "why it matters",
+              "file": "production notes",
+              "lang": "text",
+              "note": "Your own writeup. This is the paragraph to say out loud in an interview.",
+              "body": "This is the exact pattern behind any service that calls an LLM API on\nbehalf of many users/requests: a RAG pipeline embedding hundreds of\ndocument chunks, a batch job re-summarizing old support tickets, an\nagent fanning out sub-tasks to a model. Firing all calls unbounded\nrisks getting rate-limited (or banned) by the provider and blowing\npast cost/latency budgets; firing them one-by-one is needlessly slow.\nSemaphore(N) caps concurrency to what the provider's rate limit\nactually allows, backoff handles the inevitable 429s gracefully\ninstead of crashing the whole batch, and p50/p95 (not just average)\nis what production monitoring actually watches — average latency\nhides the slow outliers that real users feel, which is exactly what\np95 is built to surface."
+            }
+          ]
+        }
+      ],
+      "bench": {
+        "title": "50 calls · sequential vs Semaphore(5) · local Ollama",
+        "metricLabel": "measured",
+        "note": "Real numbers from your own run against a local llama3.2:3b. Per-call timing wraps the semaphore acquire, so a call's duration includes the time it spent waiting for a permit — that is what makes the concurrent p50 look worse.",
+        "cols": [
+          "sequential",
+          "concurrent (sem 5)"
+        ],
+        "rows": [
+          {
+            "m": "wall time",
+            "hint": "the only number that matters",
+            "v": [
+              "10.70 s",
+              "9.84 s"
+            ],
+            "best": 1
+          },
+          {
+            "m": "p50 latency",
+            "hint": "per-call, incl. queue wait",
+            "v": [
+              "0.213 s",
+              "5.03 s"
+            ],
+            "best": 0
+          },
+          {
+            "m": "p95 latency",
+            "hint": "the tail users feel",
+            "v": [
+              "0.286 s",
+              "9.47 s"
+            ],
+            "best": 0
+          },
+          {
+            "m": "fastest call",
+            "v": [
+              "0.168 s",
+              "0.185 s"
+            ],
+            "best": 0
+          },
+          {
+            "m": "slowest call",
+            "v": [
+              "0.395 s",
+              "9.84 s"
+            ],
+            "best": 0
+          },
+          {
+            "m": "speed-up",
+            "hint": "vs sequential wall time",
+            "v": [
+              "1.00×",
+              "1.09×"
+            ],
+            "best": 1
+          }
+        ],
+        "verdict": "Only 1.09× faster — concurrency bought almost nothing here, and that is the real finding. One local Ollama instance runs one generation at a time, so the Semaphore let 5 calls in but the server still served them single-file: completions land ~0.19 s apart, the same as one sequential call. The work was queued, not parallel. Against a hosted API with real server-side concurrency the same code approaches 5×. The bottleneck was never the client.",
+        "reading": "",
+        "raw": {
+          "title": "raw · all 50 calls",
+          "note": "Sequential durations stay flat (~0.21 s) — each call had the server to itself. Concurrent durations climb almost linearly because each one is waiting its turn; the gap column is the interval between consecutive completions, and it holds near 0.19 s — one call's worth of work. That flat gap is the proof the server was serving single-file.",
+          "cols": [
+            "sequential (s)",
+            "concurrent (s)",
+            "gap vs prev"
+          ],
+          "rows": [
+            [
+              "0.284",
+              "0.560",
+              "+0.560"
+            ],
+            [
+              "0.176",
+              "0.872",
+              "+0.313"
+            ],
+            [
+              "0.216",
+              "0.671",
+              "+-0.201"
+            ],
+            [
+              "0.218",
+              "0.345",
+              "+-0.326"
+            ],
+            [
+              "0.210",
+              "0.185",
+              "+-0.160"
+            ],
+            [
+              "0.213",
+              "1.014",
+              "+0.829"
+            ],
+            [
+              "0.176",
+              "1.172",
+              "+0.158"
+            ],
+            [
+              "0.176",
+              "1.367",
+              "+0.195"
+            ],
+            [
+              "0.219",
+              "1.524",
+              "+0.157"
+            ],
+            [
+              "0.213",
+              "1.680",
+              "+0.156"
+            ],
+            [
+              "0.177",
+              "1.837",
+              "+0.157"
+            ],
+            [
+              "0.220",
+              "1.996",
+              "+0.158"
+            ],
+            [
+              "0.179",
+              "2.147",
+              "+0.152"
+            ],
+            [
+              "0.395",
+              "2.888",
+              "+0.740"
+            ],
+            [
+              "0.209",
+              "3.076",
+              "+0.189"
+            ],
+            [
+              "0.209",
+              "3.227",
+              "+0.151"
+            ],
+            [
+              "0.249",
+              "3.417",
+              "+0.190"
+            ],
+            [
+              "0.207",
+              "3.608",
+              "+0.191"
+            ],
+            [
+              "0.175",
+              "3.796",
+              "+0.188"
+            ],
+            [
+              "0.215",
+              "3.989",
+              "+0.193"
+            ],
+            [
+              "0.223",
+              "4.183",
+              "+0.194"
+            ],
+            [
+              "0.214",
+              "4.374",
+              "+0.191"
+            ],
+            [
+              "0.173",
+              "4.560",
+              "+0.186"
+            ],
+            [
+              "0.177",
+              "4.711",
+              "+0.151"
+            ],
+            [
+              "0.214",
+              "4.912",
+              "+0.200"
+            ],
+            [
+              "0.178",
+              "5.147",
+              "+0.236"
+            ],
+            [
+              "0.251",
+              "5.339",
+              "+0.191"
+            ],
+            [
+              "0.168",
+              "5.527",
+              "+0.189"
+            ],
+            [
+              "0.179",
+              "5.678",
+              "+0.151"
+            ],
+            [
+              "0.176",
+              "5.869",
+              "+0.191"
+            ],
+            [
+              "0.179",
+              "6.022",
+              "+0.153"
+            ],
+            [
+              "0.177",
+              "6.249",
+              "+0.227"
+            ],
+            [
+              "0.177",
+              "6.437",
+              "+0.188"
+            ],
+            [
+              "0.216",
+              "6.623",
+              "+0.187"
+            ],
+            [
+              "0.223",
+              "6.774",
+              "+0.150"
+            ],
+            [
+              "0.247",
+              "6.964",
+              "+0.190"
+            ],
+            [
+              "0.171",
+              "7.154",
+              "+0.190"
+            ],
+            [
+              "0.211",
+              "7.340",
+              "+0.187"
+            ],
+            [
+              "0.214",
+              "7.494",
+              "+0.154"
+            ],
+            [
+              "0.284",
+              "7.721",
+              "+0.227"
+            ],
+            [
+              "0.255",
+              "7.946",
+              "+0.225"
+            ],
+            [
+              "0.175",
+              "8.136",
+              "+0.190"
+            ],
+            [
+              "0.176",
+              "8.288",
+              "+0.153"
+            ],
+            [
+              "0.215",
+              "8.477",
+              "+0.189"
+            ],
+            [
+              "0.214",
+              "8.665",
+              "+0.188"
+            ],
+            [
+              "0.285",
+              "8.819",
+              "+0.154"
+            ],
+            [
+              "0.279",
+              "9.198",
+              "+0.379"
+            ],
+            [
+              "0.209",
+              "9.387",
+              "+0.190"
+            ],
+            [
+              "0.216",
+              "9.573",
+              "+0.186"
+            ],
+            [
+              "0.288",
+              "9.835",
+              "+0.262"
+            ]
+          ]
+        }
+      }
     },
     {
       "id": "w02",
@@ -212,14 +591,38 @@
         }
       ],
       "deliverable": "A running FastAPI service with a working SSE endpoint, Pydantic-validated request/response, and auto-generated /docs.",
-      "checkpoint": "Explain Depends() to someone who only knows Django. What problem does it solve that Django middleware does not?"
+      "checkpoint": "Explain Depends() to someone who only knows Django. What problem does it solve that Django middleware does not?",
+      "labs": [
+        {
+          "id": "w02.lab.sse",
+          "task": "w02.5",
+          "title": "your SSE server — streaming llama3.2 to the browser",
+          "note": "The grown-up version of the snippet below: it notices when the browser hangs up and stops generating, retries only while nothing has been sent yet (a retry after partial output would duplicate text on screen), and ships every token as a JSON frame so spaces and newlines survive the SSE wire format.",
+          "tabs": [
+            {
+              "name": "SSE endpoint",
+              "file": "04fast_api/05streaming_llm.py",
+              "lang": "python",
+              "note": "Note what is NOT here: `await request.is_disconnected()`. It and sse-starlette read the same ASGI receive channel and a message is delivered once, so polling it can swallow the disconnect the library is waiting on. The client_close_handler_callable is the hook instead.",
+              "body": "import asyncio\nimport json\nimport logging\n\nimport httpx\nfrom fastapi import FastAPI\nfrom fastapi.responses import HTMLResponse\nfrom ollama import AsyncClient, RequestError, ResponseError\nfrom sse_starlette import EventSourceResponse, ServerSentEvent\n\nlogging.basicConfig(level=logging.INFO, format=\"%(levelname)-7s | %(message)s\")\nlog = logging.getLogger(\"sse\")\n\nMODEL = \"llama3.2:3b\"\nMAX_ATTEMPTS = 3        # how many times we try to *open* the stream\nBACKOFF = 1.0           # seconds before first retry, doubled each attempt\n\n# Failures worth retrying: ollama not started yet, model still loading,\n# connection refused, socket timeout. Anything else is a real bug -> let it out.\nRETRYABLE = (RequestError, ResponseError, httpx.HTTPError, ConnectionError, TimeoutError)\n\napp = FastAPI()\n\n\n# ---------------------------------------------------------------- 1. disconnect\n\nasync def on_client_close(message):\n    \"\"\"Called by sse-starlette the moment the browser drops the connection.\n\n    This is the hook you want for logging/metrics/cleanup. Note what we do NOT\n    use here: `await request.is_disconnected()`. Both it and sse-starlette read\n    from the same ASGI `receive` channel, and an ASGI message is delivered\n    once - so polling it yourself can eat the `http.disconnect` that\n    sse-starlette is waiting for. Use this callback instead.\n    \"\"\"\n    log.warning(\"client disconnected -> cancelling generation\")\n\n\n# ------------------------------------------------------------------ 2. the feed\n\nasync def token_stream(prompt: str):\n    \"\"\"Yield SSE frames for one prompt.\n\n    Contract: this generator never raises on a *handled* failure. Anything the\n    user should know about leaves as an `error` frame, because an exception\n    escaping here just kills the connection with no explanation in the browser.\n    \"\"\"\n    client = AsyncClient()\n    sent = 0\n    delay = BACKOFF\n\n    try:\n        for attempt in range(1, MAX_ATTEMPTS + 1):\n            try:\n                stream = await client.chat(\n                    model=MODEL,\n                    messages=[{\"role\": \"user\", \"content\": prompt}],\n                    stream=True,\n                )\n\n                async for chunk in stream:\n                    text = chunk[\"message\"][\"content\"]\n                    if not text:\n                        continue\n                    sent += 1\n                    # JSON-encode the token. Raw `data: {text}` works until a\n                    # token is \" \" or \"\\n\" and the SSE framing eats it.\n                    yield ServerSentEvent(\n                        event=\"token\",\n                        data=json.dumps({\"text\": text}),\n                        id=str(sent),\n                    )\n\n                log.info(\"completed: %d tokens\", sent)\n                yield ServerSentEvent(event=\"done\", data=json.dumps({\"tokens\": sent}))\n                return\n\n            except RETRYABLE as exc:\n                # Already streamed text to the screen? A silent retry would\n                # duplicate it. Stop and say so.\n                if sent:\n                    log.error(\"stream died after %d tokens: %s\", sent, exc)\n                    yield ServerSentEvent(\n                        event=\"error\",\n                        data=json.dumps({\"message\": f\"Stream interrupted: {exc}\"}),\n                    )\n                    return\n\n                if attempt == MAX_ATTEMPTS:\n                    log.error(\"giving up after %d attempts: %s\", attempt, exc)\n                    yield ServerSentEvent(\n                        event=\"error\",\n                        data=json.dumps({\"message\": f\"Model unreachable: {exc}\"}),\n                    )\n                    return\n\n                # Nothing sent yet, so retrying is safe and invisible.\n                log.warning(\"attempt %d/%d failed (%s), retrying in %.1fs\",\n                            attempt, MAX_ATTEMPTS, exc, delay)\n                yield ServerSentEvent(\n                    event=\"retrying\",\n                    data=json.dumps({\"attempt\": attempt, \"in\": delay}),\n                )\n                await asyncio.sleep(delay)\n                delay *= 2\n\n    except asyncio.CancelledError:\n        # sse-starlette cancels this generator when the browser goes away.\n        # Re-raise: swallowing a CancelledError leaves the task group hanging.\n        log.info(\"generation cancelled after %d tokens\", sent)\n        raise\n\n    finally:\n        # Runs on success, error, and disconnect alike - the only safe place\n        # to release anything you opened (here: the httpx pool behind ollama).\n        await client.close()\n        log.info(\"connection closed (%d tokens sent)\", sent)\n\n\n@app.get(\"/stream\")\nasync def stream(prompt: str = \"Why is the sky blue?\"):\n    return EventSourceResponse(\n        token_stream(prompt),\n        client_close_handler_callable=on_client_close,\n        ping=15,           # ping after every 15 seconds\n        send_timeout=30,   # a client that stops reading is treated as gone\n    )\n"
+            },
+            {
+              "name": "browser client",
+              "file": "PAGE — served at /",
+              "lang": "html",
+              "note": "The EventSource half. The close() inside the done handler is the line people miss: EventSource auto-reconnects whenever a stream ends, so without it the browser silently re-runs your prompt forever.",
+              "body": "<!doctype html>\n<title>LLM stream</title>\n<style>\n  :root { color-scheme: light dark; }\n  body { font: 15px/1.6 ui-sans-serif, system-ui, sans-serif;\n         max-width: 46rem; margin: 3rem auto; padding: 0 1.25rem; }\n  h1 { font-size: 1.1rem; letter-spacing: .02em; text-transform: uppercase;\n       opacity: .6; font-weight: 600; }\n  form { display: flex; gap: .5rem; margin: 1.25rem 0; }\n  input { flex: 1; padding: .6rem .75rem; font: inherit;\n          border: 1px solid color-mix(in srgb, currentColor 25%, transparent);\n          border-radius: 6px; background: transparent; color: inherit; }\n  button { padding: .6rem 1rem; font: inherit; border-radius: 6px; cursor: pointer;\n           border: 1px solid color-mix(in srgb, currentColor 25%, transparent);\n           background: transparent; color: inherit; }\n  #out { white-space: pre-wrap; min-height: 6rem; padding: 1rem;\n         border-radius: 8px;\n         background: color-mix(in srgb, currentColor 6%, transparent); }\n  #status { font-size: .8rem; opacity: .65; margin-top: .75rem; }\n  .err { color: #c0392b; }\n</style>\n\n<h1>Streaming from llama3.2:3b</h1>\n<form id=\"f\">\n  <input id=\"q\" value=\"Why is the sky blue?\" autocomplete=\"off\">\n  <button>Send</button>\n  <button type=\"button\" id=\"stop\">Stop</button>\n</form>\n<div id=\"out\"></div>\n<div id=\"status\">idle</div>\n\n<script>\nconst out = document.getElementById(\"out\");\nconst status = document.getElementById(\"status\");\nlet es = null;\n\nfunction stop(msg) {\n  if (es) { es.close(); es = null; }   // closing is what sends http.disconnect\n  status.textContent = msg;\n}\n\ndocument.getElementById(\"f\").onsubmit = (e) => {\n  e.preventDefault();\n  stop(\"connecting...\");\n  out.textContent = \"\";\n  status.className = \"\";\n\n  es = new EventSource(\"/stream?prompt=\" + encodeURIComponent(q.value));\n\n  es.addEventListener(\"token\", (e) => {\n    status.textContent = \"streaming...\";\n    out.textContent += JSON.parse(e.data).text;\n  });\n\n  es.addEventListener(\"retrying\", (e) => {\n    const d = JSON.parse(e.data);\n    status.textContent = `model not ready, retry ${d.attempt} in ${d.in}s...`;\n  });\n\n  es.addEventListener(\"error\", (e) => {\n    // Our own error frame carries data; a transport error does not.\n    const msg = e.data ? JSON.parse(e.data).message : \"connection lost\";\n    status.className = \"err\";\n    stop(msg);\n  });\n\n  es.addEventListener(\"done\", (e) => {\n    // Critical: EventSource auto-reconnects whenever the stream ends. Without\n    // this close() the browser silently re-runs the prompt, forever.\n    stop(`done - ${JSON.parse(e.data).tokens} tokens`);\n  });\n};\n\ndocument.getElementById(\"stop\").onclick = () => stop(\"stopped by user\");\n</script>\n"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "w03",
       "n": 3,
       "phase": "m1",
       "start": "2026-09-21",
-      "end": "2026-09-27",
+      "end": "2026-11-22",
       "title": "Raw LLM APIs — no frameworks",
       "why": "LangChain hides exactly the thing you are being hired to understand. Every abstraction you will later use is a wrapper around an HTTP POST with a messages array. Learn the POST.",
       "hours": 14,
@@ -273,17 +676,17 @@
       ],
       "resources": [
         {
-          "type": "course",
-          "label": "Anthropic Courses — prompt engineering interactive tutorial (free, in-repo notebooks)",
-          "url": "https://github.com/anthropics/courses",
+          "type": "video",
+          "label": "Anthropic — Prompting 101 (25 min). Builds one prompt live, in order: clear instructions → XML section structure → few-shot examples → chain-of-thought → prefilling the assistant turn. Your four sub-topics in the order they matter, and prefill is the one you will not find explained anywhere else.",
+          "url": "https://www.youtube.com/watch?v=ysPbXH0LpIE",
           "id": "w03.r0",
           "role": "primary",
           "task": "w03.6"
         },
         {
           "type": "repo",
-          "label": "Anthropic Cookbook — working recipes for tools, RAG, evals",
-          "url": "https://github.com/anthropics/anthropic-cookbook",
+          "label": "Claude Cookbooks — working recipes for tools, RAG, evals",
+          "url": "https://github.com/anthropics/claude-cookbooks",
           "id": "w03.r1",
           "role": "reference",
           "task": "w03.7"
@@ -310,6 +713,94 @@
           "url": "https://simonwillison.net/tags/llms/",
           "id": "w03.r4",
           "role": "background"
+        },
+        {
+          "type": "doc",
+          "label": "Anthropic — Working with the Messages API. START HERE. Four short sections with runnable examples: basic request/response → multiple conversational turns → system role. That is the whole task.",
+          "url": "https://platform.claude.com/docs/en/build-with-claude/working-with-messages",
+          "id": "w03.r5",
+          "role": "primary",
+          "task": "w03.1"
+        },
+        {
+          "type": "doc",
+          "label": "Anthropic — Messages endpoint reference. Lookup table, not a read. Go to \"Body\" and read four rows only: model, messages, system, max_tokens. Ignore everything else until you need it.",
+          "url": "https://platform.claude.com/docs/en/api/messages",
+          "id": "w03.r14",
+          "role": "reference",
+          "task": "w03.1"
+        },
+        {
+          "type": "doc",
+          "label": "Gemini — multi-turn conversations are stateless. Short section, and it is the whole answer to \"why does cost grow with conversation length\".",
+          "url": "https://ai.google.dev/gemini-api/docs/text-generation#stateless-conversations",
+          "id": "w03.r6",
+          "role": "reference",
+          "task": "w03.1"
+        },
+        {
+          "type": "blog",
+          "label": "Hugging Face — How to generate text. Greedy, beam, top-k, top-p and temperature, with diagrams. The clearest 20 minutes on sampling anywhere.",
+          "url": "https://huggingface.co/blog/how-to-generate",
+          "id": "w03.r7",
+          "role": "primary",
+          "task": "w03.2"
+        },
+        {
+          "type": "doc",
+          "label": "Gemini — GenerationConfig. The same knobs under Google's names (temperature, topP, maxOutputTokens, stopSequences). Skim it to see the mapping, not to memorise.",
+          "url": "https://ai.google.dev/api/generate-content#GenerationConfig",
+          "id": "w03.r8",
+          "role": "reference",
+          "task": "w03.2"
+        },
+        {
+          "type": "doc",
+          "label": "Anthropic — Streaming messages. Event types, input_json_delta for partial JSON, and what a mid-stream error looks like on the wire. All three of your task's problems in one page.",
+          "url": "https://platform.claude.com/docs/en/build-with-claude/streaming",
+          "id": "w03.r9",
+          "role": "primary",
+          "task": "w03.4"
+        },
+        {
+          "type": "doc",
+          "label": "MDN — Using server-sent events. The wire format itself: data: lines, blank-line framing, reconnect. Ten minutes and SSE stops being magic.",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events",
+          "id": "w03.r10",
+          "role": "reference",
+          "task": "w03.4"
+        },
+        {
+          "type": "doc",
+          "label": "Anthropic — Token counting. A free endpoint that prices a prompt before you send it. Do this once and you stop guessing.",
+          "url": "https://platform.claude.com/docs/en/build-with-claude/token-counting",
+          "id": "w03.r11",
+          "role": "primary",
+          "task": "w03.5"
+        },
+        {
+          "type": "doc",
+          "label": "Tiktokenizer — paste text, watch it split. Fastest way to feel why \"cat\" is one token and a UUID is twenty.",
+          "url": "https://tiktokenizer.vercel.app/",
+          "id": "w03.r12",
+          "role": "reference",
+          "task": "w03.5"
+        },
+        {
+          "type": "doc",
+          "label": "OpenRouter — model pricing table. Input vs output $/M side by side for every provider going into llm.py. Sort by price and look at the in/out gap.",
+          "url": "https://openrouter.ai/models",
+          "id": "w03.r13",
+          "role": "reference",
+          "task": "w03.5"
+        },
+        {
+          "type": "course",
+          "label": "Anthropic — prompt engineering interactive tutorial (notebooks). The hands-on version of the video, one chapter per technique with exercises that grade themselves. Written against Claude 3, so the model ids are stale and the techniques are not.",
+          "url": "https://github.com/anthropics/prompt-eng-interactive-tutorial",
+          "id": "w03.r15",
+          "role": "reference",
+          "task": "w03.6"
         }
       ],
       "code": [
@@ -326,11 +817,11 @@
       "id": "w04",
       "n": 4,
       "phase": "m1",
-      "start": "2026-09-28",
-      "end": "2026-10-04",
+      "start": "2026-11-23",
+      "end": "2026-11-29",
       "title": "Tool use / function calling — write the loop yourself",
-      "why": "This is the single most important week of Month 1. Agents, MCP, LangGraph, Claude Code, every AI product you admire — all of it is this loop. Once you have written it by hand, no agent framework can confuse you again.",
-      "hours": 14,
+      "why": "The single most important week of the foundation, and now also the first week of the 13-week compressed run. Agents, MCP, LangGraph, Claude Code — all of it is this loop. Two tasks are pulled forward from the agents month, because your mobile app needs streamed intermediate steps and you need the context rules before you build an agent in Week 10.",
+      "hours": 19.0,
       "tasks": [
         {
           "id": "w04.1",
@@ -377,6 +868,19 @@
           "t": "MILESTONE: FastAPI streaming chat endpoint + the hand-written tool loop + 3 real tools. This is Project A's backend v0.",
           "h": 2,
           "d": 6
+        },
+        {
+          "id": "w04.8",
+          "t": "Context engineering: what belongs in the system prompt, what belongs in a tool result, and what gets summarised when the window fills. Read it now — it saves you a week in Week 10.",
+          "h": 2,
+          "d": 2
+        },
+        {
+          "id": "w04.9",
+          "t": "Stream the loop over SSE: emit tool_call / tool_result / token events so a client can show 'searching...' then 'reading...' then the answer. Pulled forward from Week 18 of the old plan — your React Native app in Week 14 consumes exactly this.",
+          "h": 3,
+          "d": 5,
+          "dEnd": 6
         }
       ],
       "resources": [
@@ -411,6 +915,14 @@
           "id": "w04.r3",
           "role": "primary",
           "task": "w04.5"
+        },
+        {
+          "type": "blog",
+          "label": "Anthropic — effective context engineering for AI agents",
+          "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+          "id": "w04.r4",
+          "role": "primary",
+          "task": "w04.8"
         }
       ],
       "code": [

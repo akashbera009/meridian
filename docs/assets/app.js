@@ -215,14 +215,36 @@ function todayBlock(w) {
   return next ? { g: next, ahead: true } : null;
 }
 
-/** Debounced autosave of one field into the notes bucket. */
+/** Debounced autosave of one field into the notes bucket. Also keeps the
+ *  "you wrote something here" marker in step as you type. */
 function wireField(el, key, after) {
   if (!el) return;
   let t;
   el.oninput = () => {
+    el.classList.toggle('hasnote', !!el.value.trim());
     clearTimeout(t);
     t = setTimeout(() => { setVal('notes', key, el.value); after?.(); }, 500);
   };
+}
+
+/** Repaint the two places a note count shows, without re-rendering the
+ *  pane — doing that on every keystroke would steal focus mid-sentence. */
+function refreshNoteMarkers(w) {
+  renderSidebar();
+  const h = $('#notes-h3');
+  if (!h) return;
+  const n = noteCount(w);
+  h.innerHTML = `notes${n ? ` · <span class="nmark">✎ ${n}</span> in this week` : ''}`;
+}
+
+/** How many notes a week holds — week note, self-check answer, task notes.
+ *  Drives the sidebar marker so you can see where your thinking lives. */
+function noteCount(w) {
+  let n = 0;
+  if (getVal('notes', w.id, '').trim()) n++;
+  if (getVal('notes', w.id + '.check', '').trim()) n++;
+  for (const t of w.tasks || []) if (getVal('notes', t.id, '').trim()) n++;
+  return n;
 }
 
 const wn = w => 'W' + String(w.n).padStart(2, '0');
@@ -255,10 +277,12 @@ function renderSidebar() {
         + (w.milestone ? ' milestone' : '')
         + (w.id === today.id ? ' now' : '')
         + (w.id === current ? ' sel' : '');
+      const nn = noteCount(w);
       el.innerHTML =
         `<span class="wk-n">${isGap(w) ? '––' : wn(w)}</span>` +
         `<span class="wk-t">${locked(w) ? '🔒 ' : ''}${esc(w.title)}` +
-          `${w.milestone ? `<span class="ms" title="${esc(w.milestone)}">★</span>` : ''}</span>` +
+          `${w.milestone ? `<span class="ms" title="${esc(w.milestone)}">★</span>` : ''}` +
+          `${nn ? `<span class="nmark" title="${nn} note${nn > 1 ? 's' : ''}">✎${nn > 1 ? nn : ''}</span>` : ''}</span>` +
         `<span class="wk-badge${done ? ' ok' : ''}">${isGap(w) ? '' : done ? '✓' : p + '%'}</span>`;
       el.onclick = () => select(w.id);
       list.appendChild(el);
@@ -285,12 +309,145 @@ function renderDays(w, today) {
     ${ts.map(t => taskRow(w, t)).join('')}`).join('');
 }
 
+/** A read-only code lab bound to a task: your own files, tabbed, collapsed
+ *  by default and capped at 70vh so it never swallows the week. Deliberately
+ *  NOT blue — blue means "you wrote this note"; a lab is reference. */
+function renderLab(lab) {
+  const open = localStorage.getItem('mrd.lab.' + lab.id) === '1';
+  const i = Math.min(+(localStorage.getItem('mrd.labtab.' + lab.id) || 0), lab.tabs.length - 1);
+  const tab = lab.tabs[i];
+  return `
+  <div class="lab${open ? ' open' : ''}" data-lab="${esc(lab.id)}">
+    <div class="lab-hd">
+      <span class="lab-tag">lab</span>
+      <span class="lab-title">${esc(lab.title)}</span>
+      <span class="lab-meta">read-only</span>
+      <button class="lab-toggle">${open ? '▾ collapse' : `▸ open ${lab.tabs.length} files`}</button>
+    </div>
+    <div class="lab-body">
+      ${lab.note ? `<p class="lab-intro">${esc(lab.note)}</p>` : ''}
+      <div class="lab-tabs">
+        ${lab.tabs.map((t, n) => `<button class="lab-tab${n === i ? ' on' : ''}" data-i="${n}">
+          ${esc(t.name)}<span class="lab-file">${esc(t.file)}</span></button>`).join('')}
+      </div>
+      <div class="lab-pane">${labPane(tab)}</div>
+    </div>
+  </div>`;
+}
+
+const labPane = tab => `
+  ${tab.note ? `<p class="lab-note">${esc(tab.note)}</p>` : ''}
+  <div class="code lab-code">
+    <div class="code-hd"><span>${esc(tab.file)}</span>
+      <button class="btn btn-sm lab-copy">copy</button></div>
+    <pre><code>${hl(tab.body, tab.lang)}</code></pre>
+  </div>`;
+
+/** A measured-results table sitting under the deliverable: the numbers you
+ *  actually got, so the week ends in evidence rather than a screenshot you
+ *  cannot attach. Collapsed by default; the rows are fixed, the reading is
+ *  yours to write. */
+function renderBench(w) {
+  const b = w.bench;
+  if (!b) return '';
+  const key  = w.id + '.bench';
+  const note = getVal('notes', key, b.reading || '');
+  const open = localStorage.getItem('mrd.bench.' + w.id) === '1';
+  const cell = (v, best) =>
+    `<td class="${best ? 'bn-win' : ''}">${esc(v == null ? '—' : String(v))}</td>`;
+
+  return `
+  <div class="bench${open ? ' open' : ''}" data-bench="${esc(w.id)}">
+    <div class="bench-hd">
+      <span class="bench-tag">data</span>
+      <span class="bench-title">${esc(b.title || 'see comparison')}</span>
+      <button class="bench-toggle">${open ? '▾ hide' : '▸ see comparison'}</button>
+    </div>
+    <div class="bench-body">
+      ${b.note ? `<p class="bench-intro">${esc(b.note)}</p>` : ''}
+      <div class="bench-scroll">
+      <table class="bench-tbl">
+        <thead><tr><th>${esc(b.metricLabel || 'metric')}</th>
+          ${b.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+        <tbody>
+          ${b.rows.map(r => `<tr>
+            <th>${esc(r.m)}${r.hint ? `<span class="bn-hint">${esc(r.hint)}</span>` : ''}</th>
+            ${r.v.map((v, i) => cell(v, r.best === i)).join('')}
+          </tr>`).join('')}
+        </tbody>
+      </table>
+      </div>
+      ${b.raw ? `
+      <div class="bench-raw">
+        <div class="bench-rawhd">
+          <span>${esc(b.raw.title || 'raw · every call')}</span>
+          <button class="btn btn-sm bench-rawtog">▸ show all ${b.raw.rows.length}</button>
+        </div>
+        ${b.raw.note ? `<p class="bench-intro">${esc(b.raw.note)}</p>` : ''}
+        <div class="bench-scroll">
+        <table class="bench-tbl bench-rawtbl">
+          <thead><tr><th>#</th>${b.raw.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${b.raw.rows.map((r, i) => `<tr class="${i >= 10 ? 'bn-more' : ''}">
+              <th>${i + 1}</th>${r.map(v => `<td>${esc(v == null ? '—' : String(v))}</td>`).join('')}
+            </tr>`).join('')}
+          </tbody>
+        </table>
+        </div>
+      </div>` : ''}
+      ${b.verdict ? `<p class="bench-verdict">${esc(b.verdict)}</p>` : ''}
+      <div class="ans-hd"><span>WHAT THE NUMBERS MEAN · your reading</span><span>autosaved</span></div>
+      <textarea class="bench-note${note.trim() ? ' hasnote' : ''}" data-benchnote="${esc(key)}"
+        spellcheck="false" placeholder="why did it come out this way? what would you change?">${esc(note)}</textarea>
+    </div>
+  </div>`;
+}
+
+/** Toggle, tab-switch and copy. Tabs swap the pane in place rather than
+ *  re-rendering the week, so your scroll position survives. */
+function wireLabs(w) {
+  $$('.lab').forEach(el => {
+    const id = el.dataset.lab;
+    const lab = (w.labs || []).find(l => l.id === id);
+    if (!lab) return;
+
+    const copy = () => {
+      const c = el.querySelector('.lab-copy');
+      if (!c) return;
+      c.onclick = async () => {
+        const n = +(localStorage.getItem('mrd.labtab.' + id) || 0);
+        await navigator.clipboard.writeText(lab.tabs[Math.min(n, lab.tabs.length - 1)].body);
+        c.textContent = 'copied'; setTimeout(() => c.textContent = 'copy', 1200);
+      };
+    };
+    copy();
+
+    const tog = el.querySelector('.lab-toggle');
+    // the whole header is the hit target, not just the small button
+    el.querySelector('.lab-hd').onclick = () => {
+      const open = el.classList.toggle('open');
+      localStorage.setItem('mrd.lab.' + id, open ? '1' : '0');
+      tog.textContent = open ? '▾ collapse' : `▸ open ${lab.tabs.length} files`;
+    };
+
+    el.querySelectorAll('.lab-tab').forEach(b => b.onclick = () => {
+      const n = +b.dataset.i;
+      localStorage.setItem('mrd.labtab.' + id, n);
+      el.querySelectorAll('.lab-tab').forEach(x => x.classList.toggle('on', x === b));
+      el.querySelector('.lab-pane').innerHTML = labPane(lab.tabs[n]);
+      el.querySelector('.lab-body').scrollTop = 0;
+      copy();
+    });
+  });
+}
+
 /** One task, plus the resources bound to it and its own note box. */
 function taskRow(w, t) {
   const done = getVal('tasks', t.id, false);
   const note = getVal('notes', t.id, '');
   const res  = (w.resources || []).filter(r => r.task === t.id);
   const noted = !!note.trim();
+  const labs = (w.labs || []).filter(l => l.task === t.id);
   return `
   <div class="task ${done ? 'done' : ''}${noted ? ' noted' : ''}" data-tid="${t.id}">
     <input type="checkbox" id="${t.id}" ${done ? 'checked' : ''}>
@@ -299,7 +456,7 @@ function taskRow(w, t) {
     <button class="notebtn${note ? ' has' : ''}" data-note="${t.id}"
             title="${note ? 'edit note' : 'add note'}">✎</button>
   </div>
-  <div class="task-sub${noted ? ' noted' : ''}${res.length || note ? '' : ' bare'}" data-subfor="${t.id}">
+  <div class="task-sub${noted ? ' noted' : ''}${res.length || note || labs.length ? '' : ' bare'}" data-subfor="${t.id}">
     ${res.map(r => {
       const read = r.role === 'primary';
       return `<div class="task-res">
@@ -310,8 +467,9 @@ function taskRow(w, t) {
         <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.label)}</a>
       </div>`;
     }).join('')}
+    ${labs.map(renderLab).join('')}
     <div class="note-wrap${note ? '' : ' hidden'}" data-notefor="${t.id}">
-      <textarea class="tnote" data-tid="${t.id}" spellcheck="false"
+      <textarea class="tnote${noted ? ' hasnote' : ''}" data-tid="${t.id}" spellcheck="false"
         placeholder="what broke · the number you got · what you'd do differently">${esc(note)}</textarea>
       <button class="expand sm" data-key="${t.id}" data-t="${esc(wn(w) + ' · ' + t.t.slice(0, 46))}"
               title="Open in the full editor">⤢ expand</button>
@@ -360,9 +518,10 @@ function renderWeek(w) {
     <input id="ship" placeholder="link to what you shipped — repo, commit, screenshot, live URL"
            value="${esc(getVal('notes', w.id + '.ship', ''))}">
     <span class="ship-link" id="ship-link"></span></div>` : ''}
+  ${renderBench(w)}
   ${w.checkpoint ? `<div class="check">${esc(w.checkpoint)}
     <div class="ans-hd"><span>YOUR ANSWER · resurfaces in the tonight strip</span><span>autosaved</span></div>
-    <textarea id="answer" spellcheck="false"
+    <textarea id="answer" spellcheck="false" class="${getVal('notes', w.id + '.check', '').trim() ? 'hasnote' : ''}"
       placeholder="answer in your own words, as if to an interviewer">${esc(getVal('notes', w.id + '.check', ''))}</textarea></div>` : ''}
 
   ${(w.resources || []).some(r => !r.task) ? `
@@ -382,25 +541,30 @@ function renderWeek(w) {
       <pre><code>${hl(c.body, c.lang)}</code></pre>
     </div>`).join('')}` : ''}
 
-  <h3>time log · ${fmtH(minsFor(w.id))} of ${w.hours}h</h3>
-  <div class="timer">
-    <span class="clock" data-clock="${w.id}">00:00:00</span>
-    <button class="btn" data-timerbtn="${w.id}">start</button>
-    <input type="number" id="man-mins" min="-900" max="900" step="5" placeholder="±min">
-    <button class="btn" id="btn-add-log">log</button>
-    <span class="dim small">negative subtracts — use it to correct an over-log</span>
+  <div id="timecard">
+    <h3>time log · <span id="tl-sum">${fmtH(minsFor(w.id))} of ${w.hours}h</span></h3>
+    <div class="timer">
+      <span class="clock" data-clock="${w.id}">00:00:00</span>
+      <button class="btn" data-timerbtn="${w.id}">start</button>
+      <div class="timer-man">
+        <input type="number" id="man-mins" min="-900" max="900" step="5" placeholder="±min">
+        <button class="btn" id="btn-add-log">log</button>
+      </div>
+      <span class="dim small">negative subtracts — use it to correct an over-log</span>
+    </div>
+    <div class="hbar"><i id="hbar" style="width:0"></i></div>
+    <div class="logs" id="logs"></div>
   </div>
-  <div class="hbar"><i id="hbar" style="width:0"></i></div>
-  <div class="logs" id="logs"></div>
 
-  <h3>notes</h3>
+  <h3 id="notes-h3">notes${noteCount(w) ? ` · <span class="nmark">✎ ${noteCount(w)}</span> in this week` : ''}</h3>
   <div class="notes-hd">
     <span class="dim small">markdown, autosaved</span>
     <span><span class="saved hidden" id="saved">saved ✓</span>
       <button class="expand sm" data-key="${w.id}" data-t="${esc(wn(w) + ' · week note')}"
               title="Open in the full editor">⤢ expand</button></span>
   </div>
-  <textarea id="notes" spellcheck="false" placeholder="$ what clicked, what broke, links, numbers…">${esc(getVal('notes', w.id, ''))}</textarea>
+  <textarea id="notes" spellcheck="false" class="${getVal('notes', w.id, '').trim() ? 'hasnote' : ''}"
+    placeholder="$ what clicked, what broke, links, numbers…">${esc(getVal('notes', w.id, ''))}</textarea>
 
   <div class="rule" style="margin-top:26px">${'─'.repeat(120)}</div>
   <div class="row">
@@ -409,9 +573,46 @@ function renderWeek(w) {
   </div>
 </div>`;
 
+  // the docked card lives outside #pane, so replacing the pane alone would
+  // leave the previous week's timer (and its clock) stranded in the rail
+  clearRail();
   $('#pane').innerHTML = html;
   wireWeek(w);
+  dockTimer();
 }
+
+/* ── timer docking ──────────────────────────────────────────────────
+   The timer is the one control you reach for mid-session, so on a wide
+   screen it moves into the right rail and stays put while you scroll
+   the week. Narrow screens keep it inline, where the pane already
+   reads top-to-bottom. Moving the node (rather than rendering twice)
+   keeps the running clock and its listeners intact. */
+const WIDE = window.matchMedia('(min-width:1200px)');
+
+/** Views without a timer (the notebook, the load error) must empty the rail
+ *  themselves — the timecard lives outside #pane when docked, so replacing
+ *  the pane alone would strand a stale week's clock on screen. */
+const clearRail = () => { const r = $('#rail'); if (r) r.innerHTML = ''; };
+
+function dockTimer() {
+  const card = $('#timecard'), rail = $('#rail'), pane = $('#pane');
+  if (!card || !rail || !pane) return;
+  const wide = WIDE.matches;
+  if (wide) {
+    if (card.parentElement !== rail) rail.appendChild(card);
+  } else {
+    // back to its inline slot: just before the notes heading. That heading
+    // sits inside .pane, not #pane, so insert relative to its real parent.
+    const anchor = pane.querySelector('#notes-h3');
+    const host = anchor ? anchor.parentElement : (pane.querySelector('.pane') || pane);
+    if (card.parentElement !== host) {
+      anchor ? host.insertBefore(card, anchor) : host.appendChild(card);
+    }
+  }
+  card.classList.toggle('docked', wide);
+}
+
+WIDE.addEventListener('change', dockTimer);
 
 /* ── tonight strip ──────────────────────────────────────────────────── */
 
@@ -514,6 +715,7 @@ function renderNotes() {
   }
   const n = rows.reduce((s, r) => s + r.items.length, 0);
 
+  clearRail();
   $('#pane').innerHTML = `
 <div class="pane">
   <div class="rule">${'─'.repeat(120)}</div>
@@ -597,9 +799,11 @@ function wireWeek(w) {
       d = setTimeout(() => {
         const id = ta.dataset.tid, has = !!ta.value.trim();
         setVal('notes', id, ta.value);
+        ta.classList.toggle('hasnote', has);
         $(`.notebtn[data-note="${id}"]`)?.classList.toggle('has', has);
         $(`.task[data-tid="${id}"]`)?.classList.toggle('noted', has);
         $(`.task-sub[data-subfor="${id}"]`)?.classList.toggle('noted', has);
+        refreshNoteMarkers(w);
       }, 500);
     };
   });
@@ -621,11 +825,13 @@ function wireWeek(w) {
 
   const nb = $('#notes'); let nt;
   nb.oninput = () => {
+    nb.classList.toggle('hasnote', !!nb.value.trim());
     clearTimeout(nt);
     nt = setTimeout(() => {
       setVal('notes', w.id, nb.value);
       const s = $('#saved'); s.classList.remove('hidden');
       setTimeout(() => s.classList.add('hidden'), 1200);
+      refreshNoteMarkers(w);
     }, 500);
   };
 
@@ -633,6 +839,8 @@ function wireWeek(w) {
     await navigator.clipboard.writeText(w.code[+b.dataset.i].body);
     b.textContent = 'copied'; setTimeout(() => b.textContent = 'copy', 1200);
   });
+
+  wireLabs(w);
 
   $$('.expand').forEach(b => b.onclick = () =>
     openEditor(b.dataset.key, b.dataset.t, () => renderWeek(w)));
@@ -642,8 +850,33 @@ function wireWeek(w) {
 
   // shipped link + self-check answer, both keyed off the week id
   wireField($('#ship'), w.id + '.ship', () => renderShipLink(w));
-  wireField($('#answer'), w.id + '.check');
+  wireField($('#answer'), w.id + '.check', () => refreshNoteMarkers(w));
   renderShipLink(w);
+
+  // benchmark table: collapse state is local-only, the reading syncs like a note
+  const bench = $('.bench');
+  if (bench) {
+    const tog = bench.querySelector('.bench-toggle');
+    bench.querySelector('.bench-hd').onclick = () => {
+      const on = bench.classList.toggle('open');
+      localStorage.setItem('mrd.bench.' + w.id, on ? '1' : '0');
+      tog.textContent = on ? '▾ hide' : '▸ see comparison';
+    };
+    // raw rows past the first 10 stay folded until asked for
+    const raw = bench.querySelector('.bench-raw');
+    if (raw) {
+      const rt = raw.querySelector('.bench-rawtog');
+      const n  = raw.querySelectorAll('.bn-more').length;
+      rt.onclick = e => {
+        e.stopPropagation();            // don't collapse the whole block
+        const on = raw.classList.toggle('all');
+        rt.textContent = on ? '▾ show first 10' : `▸ show all ${n + 10}`;
+      };
+    }
+
+    const bn = bench.querySelector('.bench-note');
+    if (bn) wireField(bn, bn.dataset.benchnote, () => refreshNoteMarkers(w));
+  }
 
   $('#btn-add-log').onclick = () => {
     const m = parseInt($('#man-mins').value, 10);
@@ -722,8 +955,8 @@ function renderLogs(w) {
     const h = $('#hbar'); if (h) sizeBar(w);
   });
   sizeBar(w);
-  const hd = box.previousElementSibling?.previousElementSibling?.previousElementSibling;
-  if (hd && hd.tagName === 'H3') hd.textContent = `time log · ${fmtH(minsFor(w.id))} of ${w.hours}h`;
+  const sum = $('#tl-sum');
+  if (sum) sum.textContent = `${fmtH(minsFor(w.id))} of ${w.hours}h`;
 }
 
 function sizeBar(w) {
@@ -831,6 +1064,9 @@ function renderAccount() {
   const b = $('#btn-account'); if (!b) return;
   const u = window.FB?.user();
   if (u) {
+    // show who, without putting a full email in the header
+    const who = (u.email || '').split('@')[0] || u.displayName || u.uid.slice(0, 6);
+    setSync('synced ' + who);
     b.title = `Synced as ${u.email || u.uid} — click to sign out`;
     b.onclick = async () => {
       if (!confirm(`Signed in as ${u.email || u.uid}.\n\nSign out? This browser keeps its own copy.`)) return;
@@ -843,8 +1079,8 @@ function renderAccount() {
       if (!window.FB) return toast('still loading — try again in a second', true);
       try { await window.FB.signIn(); } catch (e) { toast(explain(e), true); }
     };
+    setSync('local');
   }
-  setSync(u ? 'synced' : 'local');
 }
 
 /* ── markdown ──────────────────────────────────────────────────────── */
@@ -1093,6 +1329,7 @@ async function boot() {
   try {
     ROADMAP = await loadCurriculum();
   } catch (e) {
+    clearRail();
     $('#pane').innerHTML = `<div class="pane">
       <h1>could not load the curriculum</h1>
       <p class="dim">Opening this file directly with <code>file://</code> blocks fetch. Serve it instead:</p>
