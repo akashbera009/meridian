@@ -1,0 +1,85 @@
+# Complete Guide to Building AI Agents
+
+## Chapter 1: Introduction to AI Agents
+
+AI agents are autonomous systems that can perceive their environment, make
+decisions, and take actions to achieve goals with limited human supervision.
+Unlike a single prompt-and-response call, an agent runs in a loop: it observes,
+reasons about what to do next, acts through tools, and observes the result.
+
+The key components of an AI agent include:
+- A language model for reasoning and planning
+- Tools for interacting with external systems
+- Memory for maintaining context across steps
+- A planning mechanism for breaking complex tasks into steps
+
+## Chapter 2: The Agent Loop
+
+At the heart of every agent is a control loop. On each turn the agent sends the
+current state to the language model, the model decides whether to call a tool or
+finish, and the harness executes any tool calls and feeds the results back. The
+loop repeats until the model produces a final answer or a stopping condition is
+reached, such as a step limit or a token budget.
+
+A robust loop also handles errors. When a tool fails, the agent should receive
+the error as an observation rather than crashing, so the model can retry, choose
+a different tool, or report that it cannot complete the task.
+
+## Chapter 3: Tools and Function Calling
+
+Tools are how an agent affects the world beyond generating text. A tool is
+described to the model with a name, a description, and a schema for its inputs.
+The model emits a structured tool call, the harness runs the matching function,
+and the return value is appended to the conversation as a tool result.
+
+Good tool design keeps each tool focused and well documented. Vague descriptions
+lead the model to call the wrong tool or pass malformed arguments. Strict input
+schemas catch bad arguments before the function runs.
+
+## Chapter 4: Memory and Context
+
+Language models are stateless between calls, so an agent must manage its own
+memory. Short-term memory is usually the running conversation history that is
+replayed on every request. Long-term memory stores facts, past decisions, or
+retrieved documents in an external store that the agent can query when needed.
+
+As conversations grow, the context window fills up. Techniques such as
+summarization, context editing, and retrieval keep the most relevant information
+in view while discarding or compressing the rest, so the agent stays coherent
+over long-running tasks.
+
+## Chapter 5: Retrieval-Augmented Generation
+
+Retrieval-Augmented Generation, or RAG, lets an agent answer from a knowledge
+base instead of relying only on what the model learned during training. Documents
+are split into chunks, embedded into vectors, and stored in a vector database.
+At query time the most similar chunks are retrieved and passed to the model as
+context.
+
+RAG matters for agents because it grounds answers in real, up-to-date sources and
+reduces hallucination. The quality of retrieval depends heavily on how documents
+are chunked: chunks that are too small lose context, while chunks that are too
+large dilute the search signal.
+
+## Chapter 6: Planning and Multi-Step Tasks
+
+Complex goals rarely finish in a single step. Planning is the agent's ability to
+decompose a goal into an ordered set of subtasks and tackle them one at a time.
+Some agents plan the whole sequence up front, while others plan incrementally,
+deciding the next step only after seeing the result of the previous one.
+
+Incremental planning is more robust in uncertain environments because the agent
+can adapt when a step produces an unexpected result. Up-front planning can be
+faster and cheaper when the task is well understood and the environment is stable.
+
+## Chapter 7: Evaluation and Safety
+
+An agent that acts in the world needs guardrails. Evaluation measures whether the
+agent actually completes its tasks correctly, using test cases, rubrics, or human
+review. Without evaluation it is impossible to tell whether a change to the prompt
+or the toolset helped or hurt.
+
+Safety controls limit what the agent can do. Permission checks can require human
+approval before high-risk actions such as sending money or deleting data. Budgets
+cap how many tokens or dollars a single run may consume, so a misbehaving loop
+cannot run away unchecked.

@@ -1,0 +1,73 @@
+# Introduction to Authentication
+
+Authentication is the process of verifying the identity of a user, application,
+or system before granting access to protected resources. It ensures that the
+person attempting to access a system is actually who they claim to be.
+
+Authentication is commonly implemented using credentials such as usernames,
+passwords, OTPs, biometric information, or authentication tokens.
+
+## Types of Authentication
+
+Authentication can be implemented through different methods depending on the
+security requirements and architecture of an application.
+
+### Password-Based Authentication
+Password-based authentication verifies a user's identity using credentials
+such as an email address or username and a password. The server validates the
+provided credentials against securely stored password hashes. If the
+credentials are valid, the user is authenticated and granted access.
+
+### Token-Based Authentication
+Token-based authentication verifies users through tokens issued by the server
+after successful login. Instead of sending the username and password with every
+request, the client includes the token in subsequent API requests. The server
+validates the token to identify the user and authorize access to protected
+resources.
+
+### Session-Based Authentication
+Session-based authentication maintains a user's login state through a session
+created on the server after successful authentication. The server stores
+session information and sends a session identifier to the client, usually
+through a cookie. The client sends this cookie with subsequent requests, allowing
+the server to identify the authenticated user.
+
+### Multi-Factor Authentication (MFA)
+Multi-factor authentication improves security by requiring users to verify
+their identity using two or more independent authentication factors. These
+factors can include something the user knows (password), something the user
+has (OTP or authentication device), or something the user is (biometric
+verification).
+
+## Common Authentication Mechanisms
+
+### JSON Web Token (JWT)
+JWT is a compact, self-contained token format commonly used for stateless
+authentication. After successful login, the server generates a signed token
+containing information such as the user's ID and expiration time. The client
+stores the token and sends it in the Authorization header with subsequent
+requests. The server verifies the token's signature and validity before
+processing the request.
+
+### OAuth 2.0
+OAuth 2.0 is an authorization framework that allows applications to access
+protected resources on behalf of users without directly handling their
+passwords. It is commonly used for third-party integrations and social login
+systems. Access tokens are issued through an authorization flow and used to
+access permitted resources.
+
+### OpenID Connect (OIDC)
+OpenID Connect is an identity layer built on top of OAuth 2.0. It provides a
+standardized way to authenticate users through an identity provider. After
+successful authentication, the client receives an ID token containing
+information about the authenticated user.
+
+## Authentication vs Authorization
+
+Authentication and authorization are two different but closely related
+security concepts. Authentication verifies who the user is, while authorization
+determines what the authenticated user is allowed to access or perform.
+
+For example, when an employee logs into a company application, authentication
+verifies their identity, while authorization determines whether they can access
+admin dashboards, employee records, or other restricted features.
