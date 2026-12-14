@@ -1,0 +1,10 @@
+{
+  "folders": [
+    { "path": "01example" },
+    { "path": "03httpx" },
+    { "path": "04fast_api" },
+    { "path": "05raw_LLM" },
+    { "path": "07rag_langchain" }
+  ],
+  "settings": {}
+}
